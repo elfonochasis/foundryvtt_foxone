@@ -26,7 +26,7 @@ export const esAuto = actor => actor.type === "activo" || actor.system.anj;
 
 /** Porcentaje de éxito sin tirar (para las hojas) */
 export function pronostico(actor, ks, pen = [], bono = 0, mas = [], opt = {}) {
-  const g = generales(actor, ks, opt), at = atributos(actor, ks, bono);
+  const g = generales(actor, ks, opt), at = atributos(actor, ks, bono).map(a => opt.sinPasivo ? { ...a, pasivo: 0 } : a);
   return probabilidad({ atributos: at, pen: suma([...pen, ...g.pen]), pasivo: pasivoEfectivo(at, { mas: suma([...mas, ...g.mas]) }) });
 }
 
@@ -34,7 +34,7 @@ export function pronostico(actor, ks, pen = [], bono = 0, mas = [], opt = {}) {
  * @returns {Promise<null|{exito, fallos, critico, natural}>} null si el jugador cancela.
  * repetir: [{ nombre, si: () => bool, pagar: async () => {} }]; sinPasivo: el Cañón sin blanco fijado no aplica el Bonificador Pasivo.
  */
-export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [], especial = false, repetir = [], auto = esAuto(actor) || N.esBot(actor), sinPasivo = false, dinamismo = false, extra = "" }) {
+export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [], especial = false, repetir = [], auto = esAuto(actor) || N.esBot(actor), sinPasivo = false, dinamismo = false, extra = "", fx = null }) {
   const g = generales(actor, ks, { especial }); pen = [...pen, ...g.pen]; mas = [...mas, ...g.mas];
   const at = atributos(actor, ks, suma(bono)).map(a => sinPasivo ? { ...a, pasivo: 0 } : a);
   let doble = [], din = null;
@@ -65,7 +65,7 @@ export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [
   for (;;) {
     const { roll, total: natural } = await N.dados("1d20"), res = evaluar({ natural, atributos: at, pen: total, pasivo });
     const obj = res.detalle.map(d => `${actor.type === "activo" ? "CO" : d.k[0].toUpperCase() + d.k[1]} ${d.excede ? `solo ${d.valor}` : `${d.u + 1}-${d.valor}`}`).join(", ");
-    await N.tarjeta({ actor, titulo, sub: `${actor.name}. Éxito con ${obj}`, dado: natural, rolls: [roll], tono: res.critico && ks[0] === "av" && !esAuto(actor) ? "critico" : res.exito ? "exito" : "fallo",
+    await N.tarjeta({ actor, titulo, fx: fx?.(res), sub: `${actor.name}. Éxito con ${obj}`, dado: natural, rolls: [roll], tono: res.critico && ks[0] === "av" && !esAuto(actor) ? "critico" : res.exito ? "exito" : "fallo",
       filas: [...pen, ...(pasivo ? [{ t: "Bonificador Pasivo", v: -pasivo }] : []), ...bono.map(b => ({ t: b.t, v: `+${b.v} al Atributo`, crudo: true }))],
       resultado: res.exito ? (res.critico && ks[0] === "av" && !esAuto(actor) ? "Éxito con Daño Crítico" : "Éxito") : `Fallo en ${res.fallos.map(k => actor.type === "activo" ? "CO" : ATR[k]).join(" y ")}` });
     if (res.exito) return res;

@@ -34,17 +34,30 @@ export function parte(d, { tpl, lado = 1, giro = 0, alt, peligroso }) {
   return A;
 }
 
-export class Vuelo extends HandlebarsApplicationMixin(ApplicationV2) {
-  static DEFAULT_OPTIONS = { id: "fox-vuelo", classes: ["fox-one", "fox-vuelo"], window: { frame: false, positioned: false }, actions: {
+/** Barra al pie del mapa. Solo hay una abierta: la de vuelo en la Fase de Movimiento o la de cabina en la de Cabina */
+export class Barra extends HandlebarsApplicationMixin(ApplicationV2) {
+  static DEFAULT_OPTIONS = { classes: ["fox-one", "fox-vuelo"], window: { frame: false, positioned: false }, actions: { cerrar: () => Barra.cerrar() } };
+  static unica = null;
+  static get ficha() { return Barra.unica?.ficha ?? null; }
+  static cerrar() { const v = Barra.unica; if (!v) return; Barra.unica = null; Vista.cerrarAbanico(); if (v.rendered) v.close({ animate: false }); }
+  static abrir(d) { if (Barra.ficha === d && Barra.unica instanceof this) return; Barra.cerrar(); Barra.unica = new this(); Barra.unica.ficha = d; Barra.unica.reiniciar(); Barra.unica.render({ force: true }); }
+  /** Falso si la barra ya no debe pintar nada en el mapa */
+  vigente() { if (Barra.unica !== this) { this.close({ animate: false }); return false; } return !this._o; }
+  encuadrar(puntos) { if (!this._nuevo) return; this._nuevo = false; Vista.encuadrar(this.ficha, puntos, innerHeight - this.element.getBoundingClientRect().top); }
+  /** Oculta la barra mientras se resuelve la acción; vuelve si el jugador cancela o aún puede actuar */
+  async hacer(fn) {
+    if (this._o) return; this._o = true; const d = this.ficha; Vista.cerrarAbanico(); this.element?.classList.add("oculta");
+    try { await fn(); } finally { this._o = false; this.element?.classList.remove("oculta"); if (Barra.unica === this) { if (this.constructor.puede(d)) { this.reiniciar(); this.render(); } else Barra.cerrar(); } }
+  }
+}
+export class Vuelo extends Barra {
+  static DEFAULT_OPTIONS = { id: "fox-vuelo", actions: {
     vn: function (e, t) { this.plan = { vn: +t.dataset.v, alt: this.plan.alt }; this._nuevo = true; this.render(); }, alt: function (e, t) { this.plan.alt = +t.dataset.v; this.render(); },
     elegir: function (e, t) { return this.elegir(t.dataset.especial ?? `${t.dataset.tpl}:${t.dataset.lado}`); }, especiales: function () { this.especiales = !this.especiales; this._nuevo = true; this.plan = { vn: this.ficha.actor.system.vn, alt: this.ficha.actor.system.alt }; this.render(); },
-    ejecutar: function () { return this.ejecutar(); }, recuperar: function (e, t) { return this.hacer(() => J.recuperar(this.ficha, t.dataset.fuel === "1")); }, cerrar: () => Vuelo.cerrar() } };
+    ejecutar: function () { return this.ejecutar(); }, recuperar: function (e, t) { return this.hacer(() => J.recuperar(this.ficha, t.dataset.fuel === "1")); } } };
   static PARTS = { barra: { template: `systems/${N.ID}/templates/vuelo.hbs`, templates: [`systems/${N.ID}/templates/giros.hbs`] } };
-  static unica = null;
-  static get ficha() { return Vuelo.unica?.ficha ?? null; }
   static puede(d) { const s = d?.actor?.system; return !!s && d.actor.type === "caza" && d.actor.isOwner && !s.turno.movido && s.estado !== "derribado" && N.enFase("movimiento"); }
-  static cerrar() { const v = Vuelo.unica; if (!v) return; Vuelo.unica = null; Vista.cerrarAbanico(); if (v.rendered) v.close({ animate: false }); }
-  iniciar(d) { const s = d.actor.system; this.ficha = d; this.plan = { vn: s.vn, alt: s.alt }; this.especiales = false; this._nuevo = true; return this.render({ force: true }); }
+  reiniciar() { const s = this.ficha.actor.system; this.plan = { vn: s.vn, alt: s.alt }; this.especiales = false; this._nuevo = true; }
   /** Opciones válidas del momento; ajusta el plan si la VN o la Alt han dejado de estar disponibles */
   calcular() {
     const d = this.ficha, a = d.actor, s = a.system, op = J.opcionesNavegacion(a), P = this.plan, cerca = (v, L) => L.includes(v) ? v : L.reduce((m, x) => Math.abs(x - v) < Math.abs(m - v) ? x : m); P.vn = cerca(P.vn, op.vn); P.alt = cerca(P.alt, op.alt);
@@ -66,29 +79,21 @@ export class Vuelo extends HandlebarsApplicationMixin(ApplicationV2) {
     return { nombre: this.ficha.name, fuel: s.fuel.value, descontrol, consejo: perdida ? "Chequeo de Maniobra y Velocidad. Si falla, desciende 1 Alt." : "Chequeo de Velocidad, Maniobra y Tasa de Ascenso con Penalizador de 4. Si falla, desciende 1 Alt.", conFuel: perdida ? "Salir con 1 Fuel" : "Gastar 1 Fuel (+3)", vns: marca([1, 2, 3], "vn", s.vn), alts: marca([3, 2, 1], "alt", s.alt), giros: this.giros, especiales: this.esp, verEspeciales: this.especiales, listo: !!id, ...(descontrol ? {} : this.informe(id)) };
   }
   async _onRender(c, o) {
-    await super._onRender(c, o); if (Vuelo.unica !== this) return this.close({ animate: false }); if (this._o) return; if (c.descontrol) return Vista.cerrarAbanico();
+    await super._onRender(c, o); if (!this.vigente()) return; if (c.descontrol) return Vista.cerrarAbanico();
     for (const b of this.element.querySelectorAll("[data-action=elegir]:not(:disabled)")) { const id = b.dataset.especial ?? `${b.dataset.tpl}:${b.dataset.lado}`; b.addEventListener("pointerenter", () => this.senalar(id)); b.addEventListener("pointerleave", () => this.senalar(null)); b.addEventListener("focus", () => this.senalar(id)); b.addEventListener("blur", () => this.senalar(null)); }
-    if (this._nuevo) { this._nuevo = false; Vista.encuadrar(this.ficha, (this.especiales ? this.esp.filter(e => e.ok).map(e => e.k) : this.giros.map(g => g.id)).map(i => this.trazado(i)), innerHeight - this.element.getBoundingClientRect().top); }
+    const p = N.pieza(this.ficha), ids = this.especiales ? this.esp.filter(e => e.ok).map(e => e.k) : this.giros.map(g => g.id);
+    this.encuadrar(ids.map(i => this.trazado(i)).map(t => G.poses({ ...p, h: p.h + (t.giro ?? 0) }, t.tpl, t.lado)[2]));
     if (N.pvp()) return;
     if (this.especiales) Vista.cerrarAbanico(); else Vista.abrirAbanico(this.ficha, this.giros.filter(g => !g.bloqueada).map(g => ({ id: g.id, tpl: g.plantilla, lado: g.lado, prob: g.prob })), { alSenalar: id => this.senalar(id), alElegir: id => id === this.elegido ? this.ejecutar() : this.elegir(id) });
     Vista.destacar(this.ficha, this.elegido, this.trazado(this.elegido));
   }
   /** Resalta sin redibujar la barra, para que responda al instante */
   senalar(id) {
-    if (Vuelo.unica !== this || this._o) return; const v = id ?? this.elegido, { resumen, avisos } = this.informe(v), z = this.element?.querySelector(".parte");
+    if (Barra.unica !== this || this._o) return; const v = id ?? this.elegido, { resumen, avisos } = this.informe(v), z = this.element?.querySelector(".parte");
     if (z) z.innerHTML = `<p>${resumen}</p>${avisos.length ? `<ul>${avisos.map(a => `<li class="${a.tono}">${N.esc(a.t)}</li>`).join("")}</ul>` : ""}`;
     this.element?.querySelectorAll("[data-action=elegir]").forEach(b => b.classList.toggle("senalado", !!id && (b.dataset.especial ?? `${b.dataset.tpl}:${b.dataset.lado}`) === id));
     if (!N.pvp()) Vista.destacar(this.ficha, v, this.trazado(v));
   }
   elegir(id) { const g = this.giros.find(x => x.id === id), { vn, alt } = this.plan; this.plan = g ? { vn, alt, tpl: g.tpl, lado: g.lado } : { vn, alt, especial: id }; return this.render(); }
   ejecutar() { const P = this.plan; if (!this.elegido) return; return this.hacer(() => P.especial ? J.maniobraEspecial(this.ficha, P.especial) : J.maniobrar(this.ficha, P)); }
-  /** Oculta la barra mientras se resuelve; vuelve si el jugador cancela o aún puede mover */
-  async hacer(fn) {
-    if (this._o) return; this._o = true; const d = this.ficha; Vista.cerrarAbanico(); this.element?.classList.add("oculta");
-    try { await fn(); } finally { this._o = false; this.element?.classList.remove("oculta"); if (Vuelo.unica === this) { if (Vuelo.puede(d)) { this.plan = { vn: d.actor.system.vn, alt: d.actor.system.alt }; this.render(); } else Vuelo.cerrar(); } }
-  }
-}
-export function volar(d) {
-  if (!Vuelo.puede(d)) { N.aviso(`${d?.name ?? "La ficha"} no puede mover ahora.`); return false; }
-  if (Vuelo.ficha === d) return true; Vuelo.cerrar(); Vuelo.unica = new Vuelo(); Vuelo.unica.iniciar(d); return true;
 }

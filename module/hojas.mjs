@@ -7,7 +7,8 @@ import * as C from "./campania.mjs";
 import * as Vista from "./lienzo.mjs";
 import { pronostico, chequear } from "./chequeo.mjs";
 import { activar } from "./anj.mjs";
-import { listaGiros, listaEspeciales, volar } from "./vuelo.mjs";
+import { listaGiros, listaEspeciales } from "./vuelo.mjs";
+import { abrirBarra, Cabina } from "./cabina.mjs";
 import { fichaSrc } from "./mision.mjs";
 import { MULTIROL, MULTIROL_LAB, MULTIROL_AVANZADO, ARMAS } from "./contenido.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api, { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
@@ -32,7 +33,7 @@ export class HojaCaza extends HojaActor {
     planVN: function (e, t) { this.plan = { vn: +t.dataset.v, alt: this.plan?.alt ?? this.actor.system.alt }; Vista.borrar(); this.render(); }, planAlt: function (e, t) { this.plan = { ...this.plan, vn: this.plan?.vn ?? this.actor.system.vn, alt: +t.dataset.v }; this.render(); },
     elegir: function (e, t) { const p = this.plan = { vn: this.plan?.vn ?? this.navegacion().vn, alt: this.plan?.alt ?? this.actor.system.alt, tpl: t.dataset.tpl, lado: +t.dataset.lado, especial: t.dataset.especial }; if (this.ficha && !N.pvp()) this.previsualizar(p); this.render(); },
     ejecutar: act(async function (d) { const p = this.plan; if (!p?.tpl && !p?.especial) return; if (p.especial) await J.maniobraEspecial(d, p.especial); else await J.maniobrar(d, p); if (d.actor.system.turno.movido || !N.combate()) this.plan = null; }),
-    volar: function () { const d = this.ficha; if (!d) return N.aviso("Coloca la ficha en la escena para volar sobre el mapa."); if (volar(d)) this.minimize(); },
+    volar: function () { const d = this.ficha; if (!d) return N.aviso("Coloca la ficha en la escena para volar sobre el mapa."); if (abrirBarra(d)) this.minimize(); },
     bot: function () { return this.actor.update({ "system.bot": !this.actor.system.bot }); },
     recuperar: act((d, t) => J.recuperar(d, t.dataset.fuel === "1")), cono: function () { const d = this.ficha; if (d) Vista.cono(d, G.PULGADAS.MISIL, 4000); },
     fijar: act(d => { const o = objetivo(); return o?.actor ? J.fijar(d, o) : N.aviso("Marca un blanco (tecla T sobre la ficha enemiga)."); }), soltar: function (e, t) { return J.soltarBlanco(this.actor, t.dataset.uuid); },
@@ -52,11 +53,11 @@ export class HojaCaza extends HojaActor {
     const c = await super._prepareContext(o), a = this.actor, s = a.system, { op, vn, alt } = this.navegacion(), d = this.ficha, obj = objetivo(), f = N.fase(), cond = N.condiciones(d?.parent), prohibe = J.girosProhibidos(a); if (this.plan) Object.assign(this.plan, { vn, alt });
     const sel = this.plan ?? {}, giros = listaGiros(a, vn, alt, { viento: cond.viento, sel });
     const p = N.pilotoDe(a), hayObj = d && obj?.actor && obj.id !== d.id, enemigo = hayObj && N.rival(d, obj);
-    return Object.assign(c, { edicion: this.edicion && this.isEditable, fase: f, faseMov: !f || f === "movimiento", faseCab: !f || f === "cabina", enEscena: !!d, puedeVolar: !!d && !s.turno.movido && s.estado !== "derribado" && (!f || f === "movimiento"), piloto: p, pvp: N.pvp(), obj: hayObj ? { nombre: obj.name, img: obj.texture.src, enemigo } : null,
+    return Object.assign(c, { edicion: this.edicion && this.isEditable, fase: f, faseMov: !f || f === "movimiento", faseCab: !f || f === "cabina", enEscena: !!d, puedeCabina: Cabina.puede(d), puedeVolar: !!d && !s.turno.movido && s.estado !== "derribado" && (!f || f === "movimiento"), piloto: p, pvp: N.pvp(), obj: hayObj ? { nombre: obj.name, img: obj.texture.src, enemigo } : null,
       atributos: Object.entries(R.ATR).map(([k, n]) => ({ k, n, sig: k[0].toUpperCase() + k[1], ...s.atributos[k], vacio: !s.atributos[k].valor })), recursos: [["blindaje", "Blindaje", "blindaje"], ["fuel", "Fuel", "fuel"], ["bengalas", "Bengalas", "bengalas"], ["chaff", "Chaff", "chaff"]].map(([k, n, i]) => ({ k, n, i, ...s[k], pips: pips(s[k]) })),
       ranuras: Array.from({ length: s.maxFijados }, (_, i) => { const u = s.radar.objetivos[i], t = u && C.doc(u); return u ? { uuid: u, nombre: t?.name ?? "Blanco perdido" } : null; }), sinRadar: !s.atributos.ra.valor,
       sistemas: R.SISTEMAS.map((x, i) => ({ ...x, i: i + 1, ...s.estructura[x.id], p: x.atr ? `${x.atr[0].toUpperCase() + x.atr[1]} P${s.atributos[x.atr].p}` : "ESP" })),
-      armas: a.items.filter(i => i.type === "arma").sort((x, y) => x.sort - y.sort).map(i => { const w = i.system, q = enemigo && w.categoria !== "pod" ? J.solucion(d, w, obj) : null; return { id: i.id, nombre: i.name, img: i.img, w, at: w.tipo === "at", marcas: Array.from({ length: w.disparos }, (_, n) => ({ n: n + 1, usada: n < w.usadas })), motivo: q?.motivo, prob: q && !q.motivo ? pronostico(a, ["av"], q.pen) : null, larga: q?.larga, bomba: w.categoria === "bomba", pod: w.categoria === "pod" }; }),
+      armas: a.items.filter(i => i.type === "arma").sort((x, y) => x.sort - y.sort).map(i => { const w = i.system, q = enemigo && w.categoria !== "pod" ? J.tiro(d, i, obj) : null; return { id: i.id, nombre: i.name, img: i.img, w, at: w.tipo === "at", marcas: Array.from({ length: w.disparos }, (_, n) => ({ n: n + 1, usada: n < w.usadas })), motivo: q?.motivo, prob: q?.prob ?? null, larga: q?.larga, bomba: w.categoria === "bomba", pod: w.categoria === "pod" }; }),
       excede: s.peso > s.carga, capacidades: Object.entries(R.CAPACIDADES).map(([k, x]) => ({ k, ...x, ...s.capacidades[k] })), vns: [1, 2, 3].map(v => ({ v, ok: op.vn.includes(v), sel: v === vn, real: v === s.vn })), alts: [3, 2, 1].map(v => ({ v, ok: op.alt.includes(v), sel: v === alt, real: v === s.alt })), posc: op.posc(vn), giros,
       especiales: listaEspeciales(a, { viento: cond.viento, sel }),
       listo: !!(sel.tpl || sel.especial), descontrol: ["perdida", "barrena"].includes(s.estado), derribado: s.estado === "derribado", talentoPA: !!N.talento(a, "concentracion"), talentoRonda: !!N.talento(a, "predestinado"), pas: Array.from({ length: s.paMax }, (_, i) => i < s.paQuedan), mejoras: s.mejoras.map(m => R.MEJORAS[m]?.letra + " " + R.MEJORAS[m]?.nombre).join(", "),

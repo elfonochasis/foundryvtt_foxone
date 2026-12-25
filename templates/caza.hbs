@@ -70,7 +70,7 @@
 </section>
 
 <section class="cabina {{#unless faseCab}}inactiva{{/unless}}">
-  <h2>Procedimientos de cabina <span class="pas" aria-label="{{s.paQuedan}} Puntos de Acción">{{#each pas}}<i class="{{#if this}}libre{{/if}}"></i>{{/each}} {{s.paQuedan}} PA</span></h2>
+  <h2>Procedimientos de cabina {{#if puedeCabina}}<button type="button" class="boton destacado" data-action="volar">Actuar sobre el mapa</button>{{/if}} <span class="pas" aria-label="{{s.paQuedan}} Puntos de Acción">{{#each pas}}<i class="{{#if this}}libre{{/if}}"></i>{{/each}} {{s.paQuedan}} PA</span></h2>
   <div class="acciones">
     <button type="button" class="boton" data-action="fijar">{{fox-gi "fijar"}} Fijar objetivo</button>
     <button type="button" class="boton" data-action="buscar">{{fox-gi "buscar"}} Búsqueda</button>

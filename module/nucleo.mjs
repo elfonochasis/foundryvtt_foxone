@@ -47,10 +47,10 @@ export function registrarConsultas() {
 export const confirmar = (actor, titulo, html, si = "Sí", no = "No") => pedir(actor, { titulo, html, bot: { id: "si" }, opciones: [{ id: "si", nombre: si, icono: "fa-solid fa-check" }, { id: "no", nombre: no, icono: "fa-solid fa-xmark" }] }).then(r => r?.id === "si");
 
 /* --- Chat --- */
-export async function tarjeta({ actor, titulo, sub = "", filas = [], dado, resultado, tono = "neutro", texto = "", rolls = [] }) {
+export async function tarjeta({ actor, titulo, sub = "", filas = [], dado, resultado, tono = "neutro", texto = "", rolls = [], fx }) {
   const f = filas.map(p => `<li><span>${esc(p.t)}</span><b>${p.v > 0 && !p.crudo ? "+" : ""}${esc(p.v)}</b></li>`).join("");
   const content = `<article class="fox-tarjeta tono-${tono}"><header>${actor?.img ? `<img src="${esc(actor.img)}" alt="">` : ""}<div><h3>${esc(titulo)}</h3><p>${esc(sub)}</p></div>${dado !== undefined ? `<strong class="dado" aria-label="Resultado del dado">${esc(dado)}</strong>` : ""}</header>${f ? `<ul>${f}</ul>` : ""}${resultado ? `<p class="veredicto">${esc(resultado)}</p>` : ""}${texto ? `<p class="detalle">${texto}</p>` : ""}</article>`;
-  return ChatMessage.implementation.create({ content, rolls, speaker: ChatMessage.implementation.getSpeaker({ actor }), sound: rolls.length ? CONFIG.sounds.dice : undefined });
+  return ChatMessage.implementation.create({ content, rolls, speaker: ChatMessage.implementation.getSpeaker({ actor }), ...(fx ? { flags: { [ID]: { fx } } } : {}), sound: rolls.length ? CONFIG.sounds.dice : undefined });
 }
 export const dados = async formula => { const r = await new Roll(formula).evaluate(); return { roll: r, total: r.total, caras: r.dice.flatMap(d => d.results.map(x => x.result)) }; };
 
@@ -61,6 +61,8 @@ export function pieza(doc) {
   return { x: doc._source.x / k + w / 2, y: doc._source.y / k + l / 2, h: doc._source.rotation, w, l };
 }
 export const aToken = (doc, p) => { const k = pxmm(doc.parent); return { x: Math.round((p.x - doc.width * G.BASE / 2) * k), y: Math.round((p.y - doc.height * G.BASE / 2) * k), rotation: Math.round(((p.h % 360) + 360) % 360 * 10) / 10 }; };
+/** Datos de un efecto visual entre dos fichas. Viaja en la tarjeta de chat para que lo vea toda la mesa */
+export const fx = (tipo, d, o = null, x = {}) => d?.parent?.grid ? { tipo, escena: d.parent.id, de: pieza(d), a: o && pieza(o), ...x } : undefined;
 export const misilDe = d => d?.getFlag?.(ID, "misil") ?? null;
 export const enJuego = d => !!d?.actor && ["caza", "activo"].includes(d.actor.type) && d.actor.system.estado !== "derribado" && !d.hidden;
 export const fichas = escena => escena.tokens.filter(enJuego);

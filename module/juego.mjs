@@ -2,7 +2,7 @@
 import * as G from "./geometria.mjs";
 import * as R from "./reglas.mjs";
 import * as N from "./nucleo.mjs";
-import { chequear, esAuto, repeticionTalento } from "./chequeo.mjs";
+import { chequear, esAuto, pronostico, repeticionTalento } from "./chequeo.mjs";
 import * as Vista from "./lienzo.mjs";
 
 const T = d => d.actor.system;
@@ -177,17 +177,18 @@ export async function bombardeoDirecto(d, item, o) {
 }
 
 /* ============ Fase de Cabina ============ */
-/** Comprueba y descuenta 1 PA. ataque = categoría del arma, si la acción es un ataque. */
-function puedeActuar(d, ataque = null) {
-  if (!d?.actor) return N.aviso("Selecciona la ficha en la escena.");
+/** Motivo por el que no puede gastar PA, o "". ataque = categoría del arma, si la acción es un ataque. */
+export function impedimentoActuar(d, ataque = null) {
+  if (!d?.actor) return "Selecciona la ficha en la escena.";
   const t = T(d).turno, s = T(d);
-  if (t.respuesta && ataque) return true;                                    // Ataque simultáneo (PvP): resuelve aunque le Derriben
-  if (s.estado !== "vuelo") return N.aviso(`${nombre(d)} no puede usar PA en su estado actual.`);
-  if (!N.enFase("cabina")) return N.aviso("Las acciones de cabina se realizan en la Fase de Cabina.");
-  if (t.actuado || s.paQuedan < 1) return N.aviso(`${nombre(d)} no tiene Puntos de Acción.`);
-  if (ataque && t.ataques && !(ataque === "bvr" && t.categoria === "bvr" && t.ataques < 2)) return N.aviso("Solo puedes emplear 1 PA para atacar (2 con misiles de Medio y Largo Alcance).");
-  return true;
+  if (t.respuesta && ataque) return "";                                      // Ataque simultáneo (PvP): resuelve aunque le Derriben
+  if (s.estado !== "vuelo") return `${nombre(d)} no puede usar PA en su estado actual.`;
+  if (!N.enFase("cabina")) return "Las acciones de cabina se realizan en la Fase de Cabina.";
+  if (t.actuado || s.paQuedan < 1) return `${nombre(d)} no tiene Puntos de Acción.`;
+  if (ataque && t.ataques && !(ataque === "bvr" && t.categoria === "bvr" && t.ataques < 2)) return "Ya has atacado en esta Fase.";
+  return "";
 }
+function puedeActuar(d, ataque = null) { const m = impedimentoActuar(d, ataque); return m ? N.aviso(m) : true; }
 /** turno.enCurso avisa al piloto automático de que la acción aún se está resolviendo (diálogos, misiles, bombas) */
 function conCierre(fn) { return async (d, ...a) => { try { return await fn(d, ...a); } finally { if (d?.actor?.type === "caza" && T(d).turno.enCurso) await poner(d, { "system.turno.enCurso": false }); } }; }
 async function gastar(d, ataque = null, n = 1) {
@@ -208,12 +209,12 @@ async function contramedidas(o, tipo, { misil = true, semiactivo = false, motivo
   else if (s.estructura.contramedidas.roto) return [];
   else if (s.anj) n = misil && s.rasgos.includes("huidizo") ? 2 : 1;
   else if (s[tipo].value > 0) {
-    const r = await N.pedir(a, { titulo: tipo === "chaff" ? "Lanzar Chaff" : "Lanzar Bengalas", icono: "fa-solid fa-burst", bot: { id: "si", n: 1 }, html: `<p>${N.esc(motivo)}</p><label class="campo">Unidades <input type="number" name="n" min="0" max="${s[tipo].value}" value="1" autofocus></label><p class="pista">Quedan ${s[tipo].value}. Cada una suma 1d6 al Penalizador del rival.</p>`, opciones: [{ id: "si", nombre: "Lanzar", icono: "fa-solid fa-burst" }, { id: "no", nombre: "No usar", icono: "fa-solid fa-xmark" }] });
+    const r = await N.pedir(a, { titulo: tipo === "chaff" ? "Lanzar Chaff" : "Lanzar Bengalas", icono: "fa-solid fa-burst", bot: { id: "si", n: misil ? Math.min(2, s[tipo].value) : s[tipo].value > 1 ? 1 : 0 }, html: `<p>${N.esc(motivo)}</p><label class="campo">Unidades <input type="number" name="n" min="0" max="${s[tipo].value}" value="1" autofocus></label><p class="pista">Quedan ${s[tipo].value}. Cada una suma 1d6 al Penalizador del rival.</p>`, opciones: [{ id: "si", nombre: "Lanzar", icono: "fa-solid fa-burst" }, { id: "no", nombre: "No usar", icono: "fa-solid fa-xmark" }] });
     n = r?.id === "si" ? Math.max(0, Math.min(s[tipo].value, +r.n || 0)) : 0;
   }
   if (!n) return [];
   let t = await N.dados(`${n}d6`); const jug = a.type === "caza" && !s.anj;
-  await N.tarjeta({ actor: a, titulo: tipo === "chaff" ? "Chaff" : "Bengalas", sub: `${n} ${n === 1 ? "unidad" : "unidades"}: ${t.caras.join(", ")}`, dado: t.total, rolls: [t.roll] });
+  await N.tarjeta({ actor: a, titulo: tipo === "chaff" ? "Chaff" : "Bengalas", sub: `${n} ${n === 1 ? "unidad" : "unidades"}: ${t.caras.join(", ")}`, dado: t.total, rolls: [t.roll], fx: N.fx(tipo, o, null, { n }) });
   if (jug) {
     const e = N.talento(a, "esquiva");
     if (e && !(N.esBot(a) && t.total > 3 * n) && await N.confirmar(a, "Esquiva", `<p>Las Contramedidas suman ${t.total}. ¿Repetir la tirada con el talento Esquiva?</p>`, "Repetir", "Mantener")) { await N.escribir(e, { "system.talentoUsado": true }); t = await N.dados(`${n}d6`); await N.tarjeta({ actor: a, titulo: "Esquiva", sub: t.caras.join(", "), dado: t.total, rolls: [t.roll] }); }
@@ -239,12 +240,13 @@ export function impedimentoFijar(d, o) {
   if (s.radar.objetivos.length >= s.maxFijados) return `El radar solo mantiene ${s.maxFijados} ${s.maxFijados === 1 ? "blanco" : "blancos"}.`;
   return enVista(d, o) ? "" : "El blanco no está en los 180º frontales.";
 }
+export const pronosticoFijar = (d, o) => { const m = estadoRadar(d, o); return pronostico(d.actor, ["ra"], m.pen, R.suma(m.bono)); };
 export async function fijar(d, o) {
   if (!puedeActuar(d)) return; const m = impedimentoFijar(d, o); if (m) return N.aviso(m);
   const mod = estadoRadar(d, o), cm = await contramedidas(o, "chaff", { misil: false, motivo: `${nombre(d)} intenta fijar a ${nombre(o)} en su radar.` });
-  const r = await chequear(d.actor, { titulo: `Fijar a ${nombre(o)}`, ks: ["ra"], pen: [...mod.pen, ...cm], bono: mod.bono, repetir: repeticionTalento(d.actor, "rastreo") });
+  const r = await chequear(d.actor, { titulo: `Fijar a ${nombre(o)}`, ks: ["ra"], pen: [...mod.pen, ...cm], bono: mod.bono, repetir: repeticionTalento(d.actor, "rastreo"), fx: q => N.fx("fijar", d, o, { ok: q.exito }) });
   await gastar(d);
-  if (r?.exito) { await poner(d, { "system.radar.objetivos": [...T(d).radar.objetivos, o.uuid] }); Vista.pulso(o); }
+  if (r?.exito) { await poner(d, { "system.radar.objetivos": [...T(d).radar.objetivos, o.uuid] }); }
   return r?.exito;
 }
 export const soltarBlanco = (actor, uuid) => actor.update({ "system.radar.objetivos": actor.system.radar.objetivos.filter(u => u !== uuid) });
@@ -267,7 +269,7 @@ export async function datalink(d, o, uuid) {
   if (!o || o.actor?.type !== "caza" || N.rival(d, o) || o.id === d.id) return N.aviso("Marca como objetivo a un caza aliado para compartir el blanco.");
   const s = T(o); if (s.radar.objetivos.includes(uuid)) return N.aviso("Ese aliado ya tiene fijado el blanco."); if (s.radar.objetivos.length >= s.maxFijados) return N.aviso("El aliado no tiene ranuras de Radar libres.");
   await poner(o, { "system.radar.objetivos": [...s.radar.objetivos, uuid] }); await gastar(d);
-  return N.tarjeta({ actor: d.actor, titulo: "Data Link", sub: `${nombre(o)} recibe el blanco ${fromUuidSync(uuid)?.name ?? ""}.`, tono: "exito" });
+  return N.tarjeta({ actor: d.actor, titulo: "Data Link", sub: `${nombre(o)} recibe el blanco ${fromUuidSync(uuid)?.name ?? ""}.`, fx: N.fx("enlace", d, o), tono: "exito" });
 }
 export async function eyectar(d) {
   if (N.pvp()) return N.aviso("La Eyección está inhabilitada en los Enfrentamientos PvP.");
@@ -279,18 +281,18 @@ export async function ordenRadio(d, o) {
   if (!o || N.rival(d, o) || !(o.actor.type === "activo" || o.actor.system.anj)) return N.aviso("Marca como objetivo a un ANJ aliado.");
   const r = await N.pedir(d.actor, { titulo: `Orden a ${nombre(o)}`, html: `<label class="campo">Objetivo <select name="tipo">${Object.entries(R.OBJETIVOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`, opciones: [{ id: "si", nombre: "Transmitir", icono: "fa-solid fa-tower-broadcast" }] });
   if (!r) return; await poner(o, { "system.objetivo.tipo": r.tipo }); await gastar(d);
-  return N.tarjeta({ actor: d.actor, titulo: "Orden de Radio", sub: `${nombre(o)}: ${R.OBJETIVOS[r.tipo]} durante la siguiente Ronda.` });
+  return N.tarjeta({ actor: d.actor, titulo: "Orden de Radio", sub: `${nombre(o)}: ${R.OBJETIVOS[r.tipo]} durante la siguiente Ronda.`, fx: N.fx("enlace", d, o) });
 }
 
 /* --- Guerra Electrónica (p. 31) --- */
 export async function guerraElectronica(d, pod, o) {
   if (!puedeActuar(d)) return; const nota = { titulo: `POD ${pod.toUpperCase()}`, actor: d.actor };
-  if (pod === "ewsd") { await poner(d, { "system.turno.ewsd": true }); await gastar(d); return N.tarjeta({ ...nota, sub: "+3 al Penalizador de los misiles que le lancen hasta la siguiente Fase de Cabina." }); }
-  if (pod === "ews") { const p = N.pieza(d), L = N.enemigos(d).filter(e => G.distancia(p, N.pieza(e)) <= G.PULGADAS.VN3); for (const e of L) await poner(e, { "system.turno.ews": true }); await gastar(d); Vista.circulo(d, G.PULGADAS.VN3); return N.tarjeta({ ...nota, sub: L.length ? `Penalizador de 2 hasta fin de Ronda: ${L.map(nombre).join(", ")}.` : "Ningún enemigo dentro de VN 3." }); }
+  if (pod === "ewsd") { await poner(d, { "system.turno.ewsd": true }); await gastar(d); return N.tarjeta({ ...nota, fx: N.fx("onda", d, null, { mm: 15 }), sub: "+3 al Penalizador de los misiles que le lancen hasta la siguiente Fase de Cabina." }); }
+  if (pod === "ews") { const p = N.pieza(d), L = N.enemigos(d).filter(e => G.distancia(p, N.pieza(e)) <= G.PULGADAS.VN3); for (const e of L) await poner(e, { "system.turno.ews": true }); await gastar(d); return N.tarjeta({ ...nota, fx: N.fx("onda", d, null, { mm: G.PULGADAS.VN3 }), sub: L.length ? `Penalizador de 2 hasta fin de Ronda: ${L.map(nombre).join(", ")}.` : "Ningún enemigo dentro de VN 3." }); }
   if (!o) return N.aviso("Marca a un enemigo como objetivo.");
   if (!enVista(d, o)) return N.aviso("El enemigo no está en los 180º frontales.");
   const mod = estadoRadar(d, o), cm = await contramedidas(o, "chaff", { misil: false, motivo: `${nombre(d)} emplea un POD EWD contra ${nombre(o)}.` });
-  const r = await chequear(d.actor, { titulo: `EWD contra ${nombre(o)}`, ks: ["ra"], pen: [...mod.pen, ...cm], bono: mod.bono }); await gastar(d);
+  const r = await chequear(d.actor, { titulo: `EWD contra ${nombre(o)}`, ks: ["ra"], pen: [...mod.pen, ...cm], bono: mod.bono, fx: q => N.fx("haz", d, o, { ok: q.exito }) }); await gastar(d);
   if (r?.exito) { await poner(o, { "system.turno.ewd": true }); return N.tarjeta({ ...nota, sub: `${nombre(o)}: Penalizador de 4 a Radar y Aviónica hasta la siguiente Fase de Cabina.`, tono: "exito" }); }
 }
 
@@ -310,11 +312,19 @@ function penalizadores(d, arma, o, larga) {
   return [...R.modDisparo({ g: arma.g, larga, escena: N.condiciones(d.parent), tirador: { turbulencias: zd.turbulencias, tierra: T(d).alt === 0 }, blanco: { vn: s.vn, alt: s.alt, cobertura: zo.cobertura || (N.condiciones(d.parent).arena === "leve" && s.alt === 0), nubes: zo.nubes, furtivo: o.actor.type === "caza" && s.capacidades.furtivo.tiene } }),
     ...(t.defensa ? [{ t: "Maniobra evasiva del blanco", v: t.defensa }] : []), ...(misil && t.ewsd ? [{ t: "POD EWSD", v: 3 }] : []), ...(misil && N.insignia(o.actor, "bailarin") ? [{ t: "Insignia Bailarín", v: 1 }] : [])];
 }
+/** Solución de tiro con su probabilidad, antes de Contramedidas. La usan la hoja, la barra de cabina y los bots */
+export function tiro(d, item, o) {
+  const w = item.system, s = solucion(d, w, o), motivo = T(o).cat === "zona" && w.categoria !== "canon" ? "Solo el Cañón afecta a los Marcadores de Zona." : s.motivo;
+  return { ...s, motivo, prob: motivo ? null : pronostico(d.actor, ["av"], s.pen, 0, bonosArma(d.actor, w.categoria), { sinPasivo: sinPasivo(d, w.categoria, o) }) };
+}
+export const sinConsumo = d => esAuto(d.actor);
+const bonosArma = (a, cat) => [...(cat === "canon" && N.insignia(a, "duelista") ? [{ t: "Insignia Duelista", v: 1 }] : []), ...(cat === "bvr" && N.insignia(a, "francotirador") ? [{ t: "Insignia Francotirador", v: 1 }] : [])];
+const sinPasivo = (d, cat, o) => d.actor.type === "caza" && cat === "canon" && !T(d).radar.objetivos.includes(o.uuid);
 export const atacar = conCierre(async function (d, item, o) {
   const arma = item.system, cat = arma.categoria, auto = esAuto(d.actor);
   if (cat === "pod") return guerraElectronica(d, arma.pod, o);
   if (cat === "bomba") return N.aviso("Las bombas guiadas se sueltan al sobrevolar el blanco en la Fase de Movimiento.");
-  if (!o?.actor) return N.aviso("Marca un blanco (tecla T sobre la ficha enemiga).");
+  if (!o?.actor) return N.aviso("Elige un blanco en la barra de cabina, o márcalo con la tecla T sobre la ficha enemiga.");
   if (!N.rival(d, o)) return N.aviso("El blanco no es enemigo.");
   if (d.actor.type === "caza" && !puedeActuar(d, cat)) return;
   if (!auto && arma.quedan < 1) return N.aviso(`No quedan Unidades de ${item.name}.`);
@@ -330,10 +340,10 @@ export const atacar = conCierre(async function (d, item, o) {
 async function resolver(d, arma, o, pen) {
   const a = d.actor, auto = esAuto(a), misil = arma.tipo !== "canon", cat = arma.categoria;
   if (misil) pen = [...pen, ...await contramedidas(o, arma.a === "P" ? null : R.contramedida(arma.g), { semiactivo: arma.g === "SA", motivo: `${nombre(d)} ataca a ${nombre(o)} con ${arma.nombre}.` })];
-  const mas = [...(cat === "canon" && N.insignia(a, "duelista") ? [{ t: "Insignia Duelista", v: 1 }] : []), ...(cat === "bvr" && N.insignia(a, "francotirador") ? [{ t: "Insignia Francotirador", v: 1 }] : [])];
-  const opc = { titulo: `${arma.nombre} contra ${nombre(o)}`, ks: ["av"], pen, mas, sinPasivo: a.type === "caza" && cat === "canon" && !T(d).radar.objetivos.includes(o.uuid), repetir: repeticionTalento(a, "conviccion") };
+  const opc = { titulo: `${arma.nombre} contra ${nombre(o)}`, ks: ["av"], pen, mas: bonosArma(a, cat), sinPasivo: sinPasivo(d, cat, o), repetir: repeticionTalento(a, "conviccion"), fx: q => cat === "bvr" ? undefined : N.fx(cat === "canon" ? "canon" : "misil", d, o, { ok: q.exito }) };
   let r = await chequear(a, opc) ?? await chequear(a, { ...opc, auto: true });                             // el PA ya está gastado: cerrar el diálogo tira sin opciones
   if (r.exito && auto) { const p = N.talento(o.actor, "salvacion"); if (p && await N.confirmar(o.actor, "Salvación", `<p>${N.esc(nombre(d))} ha impactado. ¿Obligarle a repetir la tirada?</p>`, "Repetir", "No usar")) { await N.escribir(p, { "system.talentoUsado": true }); r = await chequear(a, opc); } }
+  if (cat !== "bvr") await N.esperar(900);                                     // que el disparo llegue antes que su Daño
   await alEncuentro(o, d);
   if (!r.exito) return false;
   let n = arma.d + (r.critico && !auto ? 1 : 0) + (N.insignia(a, "as") ? 1 : 0);
@@ -351,7 +361,7 @@ async function lanzarMisil(d, item, o) {
   await N.gm("misil", { escena: d.parent.id, datos: { name: `${item.name} (${arma.a === "M" ? "Medio" : "Largo"} Alcance)`, ...pos, width: 1, height: 1, texture: { src: `systems/${N.ID}/assets/fichas/misil-${T(d).bando}.svg` }, displayName: 30, disposition: T(d).bando === "azul" ? 1 : -1, elevation: 0,
     flags: { [N.ID]: { misil: { atacante: d.uuid, objetivo: o.uuid, rondas: arma.a === "M" ? 1 : 2, movido: false, arma: { nombre: item.name, tipo: arma.tipo, categoria: "bvr", g: arma.g, a: arma.a, d: arma.d } } } } } });
   await alEncuentro(o, d);
-  return N.tarjeta({ actor: d.actor, titulo: "Misil en rumbo", sub: `${item.name} hacia ${nombre(o)}. Volará ${arma.a === "M" ? "1 Ronda" : "2 Rondas"}${arma.g === "SA" ? " y necesita que el blanco siga dentro del Cono de Ataque" : ""}.` });
+  return N.tarjeta({ actor: d.actor, titulo: "Misil en rumbo", fx: N.fx("lanzamiento", d), sub: `${item.name} hacia ${nombre(o)}. Volará ${arma.a === "M" ? "1 Ronda" : "2 Rondas"}${arma.g === "SA" ? " y necesita que el blanco siga dentro del Cono de Ataque" : ""}.` });
 }
 /** Elige la PR de Misil: la decide el atacante; en ANJ se toma la que impacta o la que más se acerca */
 async function planMisil(m, ejesBlanco, finBlanco) {
@@ -388,17 +398,17 @@ export async function misilesPendientes(escena) {
 export async function danar(o, { dados, atacante = null, arma = null, origen = "Daño" }) {
   const a = o.actor, s = a.system; let n = dados, bl = 0;
   if (a.type === "caza") { bl = Math.min(s.blindaje.value, n); n -= bl; if (bl) await N.escribir(a, { "system.blindaje.value": s.blindaje.value - bl }); }
-  if (n < 1) return N.tarjeta({ actor: a, titulo: `Impacto: ${origen}`, sub: `El Blindaje absorbe los ${dados} dados.`, tono: "neutro" });
+  if (n < 1) return N.tarjeta({ actor: a, titulo: `Impacto: ${origen}`, sub: `El Blindaje absorbe los ${dados} dados.`, fx: N.fx("impacto", o, null, { nivel: 0 }), tono: "neutro" });
   const t = await N.dados(`${n}d6`), mod = (arma?.tipo === "canon" && N.insignia(atacante?.actor, "canonero") ? 1 : 0) - (N.insignia(a, "veterano") ? 1 : 0), caras = t.caras.map(c => c + mod);
   if (a.type === "activo") {
     const d = R.danoActivo(caras);
-    if (s.cat === "zona") { if (d && atacante) await N.escribir(a, { "system.bando": T(atacante).bando }); return N.tarjeta({ actor: a, titulo: "Marcador de Zona", sub: `Dados: ${caras.join(", ")}`, dado: d, rolls: [t.roll], resultado: d ? `Pasa al bando ${T(atacante).bando}` : "Sin efecto", tono: d ? "exito" : "neutro" }); }
+    if (s.cat === "zona") { if (d && atacante) await N.escribir(a, { "system.bando": T(atacante).bando }); return N.tarjeta({ actor: a, titulo: "Marcador de Zona", fx: N.fx("impacto", o, null, { nivel: 1 }), sub: `Dados: ${caras.join(", ")}`, dado: d, rolls: [t.roll], resultado: d ? `Pasa al bando ${T(atacante).bando}` : "Sin efecto", tono: d ? "exito" : "neutro" }); }
     const total = s.estr.value + d; await N.escribir(a, { "system.estr.value": Math.min(s.estr.max, total) });
-    await N.tarjeta({ actor: a, titulo: `Impacto: ${origen}`, sub: `Dados: ${caras.join(", ")}`, dado: d, rolls: [t.roll], resultado: total >= s.estr.max ? "Destruido" : `Estructura ${Math.max(0, s.estr.max - total)} de ${s.estr.max}`, tono: total >= s.estr.max ? "critico" : d ? "exito" : "neutro" });
+    await N.tarjeta({ actor: a, titulo: `Impacto: ${origen}`, fx: N.fx(total >= s.estr.max ? "derribo" : "impacto", o, null, { nivel: d ? 2 : 1 }), sub: `Dados: ${caras.join(", ")}`, dado: d, rolls: [t.roll], resultado: total >= s.estr.max ? "Destruido" : `Estructura ${Math.max(0, s.estr.max - total)} de ${s.estr.max}`, tono: total >= s.estr.max ? "critico" : d ? "exito" : "neutro" });
     if (total >= s.estr.max) await retirarFicha(o); return;
   }
   const res = caras.map(R.danoCaza);
-  await N.tarjeta({ actor: a, titulo: `Impacto: ${origen}`, sub: `${bl ? `Blindaje resta ${bl}. ` : ""}Dados: ${caras.join(", ")}`, dado: n, rolls: [t.roll], resultado: res.includes("catastrofico") ? "Daño Catastrófico" : res.includes("estructural") ? `Daño Estructural${res.filter(x => x === "estructural").length > 1 ? ` x${res.filter(x => x === "estructural").length}` : ""}` : "Sin consecuencias", tono: res.includes("catastrofico") ? "critico" : res.includes("estructural") ? "fallo" : "neutro" });
+  await N.tarjeta({ actor: a, titulo: `Impacto: ${origen}`, fx: N.fx("impacto", o, null, { nivel: res.includes("catastrofico") ? 3 : res.includes("estructural") ? 2 : 1 }), sub: `${bl ? `Blindaje resta ${bl}. ` : ""}Dados: ${caras.join(", ")}`, dado: n, rolls: [t.roll], resultado: res.includes("catastrofico") ? "Daño Catastrófico" : res.includes("estructural") ? `Daño Estructural${res.filter(x => x === "estructural").length > 1 ? ` x${res.filter(x => x === "estructural").length}` : ""}` : "Sin consecuencias", tono: res.includes("catastrofico") ? "critico" : res.includes("estructural") ? "fallo" : "neutro" });
   if (res.includes("catastrofico")) return derribar(o, "Daño Catastrófico", atacante);
   for (const x of res) if (x === "estructural" && T(o).estado !== "derribado") await danoEstructural(o, atacante);
 }
@@ -430,7 +440,7 @@ export async function derribar(o, motivo, atacante = null) {
   const a = o.actor; if (a.type !== "caza") return;
   await N.escribir(a, { "system.estado": "derribado", "system.bombas": [] }); const p = N.pilotoDe(a); if (p) await N.escribir(p, { "system.derribado": true });
   if (atacante && !esAuto(atacante.actor)) { const q = N.pilotoDe(atacante.actor); if (q) await N.escribir(q, { "system.derribos": q.system.derribos + 1 }); }
-  await retirarFicha(o); await N.tarjeta({ actor: a, titulo: `${o.name} Derribado`, sub: motivo, tono: "critico" });
+  await retirarFicha(o); await N.tarjeta({ actor: a, titulo: `${o.name} Derribado`, sub: motivo, fx: N.fx("derribo", o), tono: "critico" });
   const quedan = b => N.fichas(o.parent).filter(d => d.actor.type === "caza" && T(d).bando === b).length;
   if (N.pvp() && N.combate() && ["azul", "rojo"].includes(a.system.bando) && !quedan(a.system.bando)) await N.tarjeta({ titulo: "Supremacía Aérea", sub: `El bando ${a.system.bando === "azul" ? "rojo" : "azul"} suma 5 PV (máximo 30) y el rival resta 5 (mínimo 0). La partida acaba al concluir la Ronda.`, tono: "critico" });
 }

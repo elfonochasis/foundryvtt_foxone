@@ -32,22 +32,30 @@ async function limpiar(escena, todo = false) {
   for (const d of escena.tokens.filter(t => t.actor && ["caza", "activo"].includes(t.actor.type))) await d.actor.update({ "system.turno": { ...(d.actor.type === "caza" ? TURNO_CAZA : TURNO0), ...(todo ? { ewd: false, ...(d.actor.type === "caza" ? { ewsd: false } : {}) } : {}) } });
   for (const m of N.misiles(escena)) await m.update({ [`flags.${ID}.misil.movido`]: false });
 }
-export async function avanzar() {
+/** Última Ronda de la partida, o 0 si no tiene límite */
+const ultimaRonda = e => { const m = MISIONES[N.condiciones(e).mision]; return m ? (m.libre ? 7 : { silent: 7, broadsword: 8 }[N.condiciones(e).mision] ?? 0) : N.pvp() ? 6 : 0; };
+/** ¿Puede avanzar la Fase sin el Director? No al final de la partida ni cuando un bando se queda sin nada que mover */
+export function puedeSeguir(e) {
+  const F = N.fichas(e), u = ultimaRonda(e); if (N.fase() === "cabina" && u && N.combate().round >= u) return false;
+  return F.some(d => rolDe(d) === "jugador") && ["azul", "rojo"].every(b => F.some(d => d.actor.system.bando === b));
+}
+export async function avanzar({ auto = false } = {}) {
   const c = N.combate(); if (!c) return iniciar();
   const escena = canvas.scene, f = N.fase(), F = N.fichas(escena), pend = F.filter(d => !N.pvp() || d.actor.type === "caza").filter(d => f === "movimiento" ? !d.actor.system.turno.movido && (d.actor.type === "caza" || d.actor.system.movil.tiene) : !d.actor.system.turno.actuado && (d.actor.type === "caza" ? d.actor.system.paQuedan > 0 : d.actor.system.operativo));
+  if (auto && pend.length) return false;
   if (pend.length && !await N.confirmar(null, "Faltan activaciones", `<p>${pend.length} ${pend.length === 1 ? "Activo no ha" : "Activos no han"} actuado: ${pend.map(d => N.esc(d.name)).join(", ")}.</p>`, "Avanzar igualmente", "Volver")) return;
-  return enTransicion(c, () => cambiarFase(c, escena, f));
+  await enTransicion(c, () => cambiarFase(c, escena, f)); return true;
 }
 async function cambiarFase(c, escena, f) {
   if (f === "movimiento") {
     await misilesPendientes(escena); await c.setFlag(ID, "fase", "cabina");
     for (const d of N.fichas(escena)) if (d.actor.system.turno.ewd || d.actor.system.turno.ewsd) await d.actor.update({ "system.turno.ewd": false, ...(d.actor.type === "caza" ? { "system.turno.ewsd": false } : {}) });
-    return N.tarjeta({ titulo: "Fase de Cabina", sub: `Ronda ${c.round}. Cada caza dispone de 2 PA.` });
+    return N.tarjeta({ titulo: "Fase de Cabina", sub: `Ronda ${c.round}. Cada caza dispone de 2 PA: selecciónalo para ver sus blancos y armas.` });
   }
   await limpiar(escena); await c.setFlag(ID, "fase", "movimiento"); await c.update({ round: c.round + 1, turn: 0 }); return inicioRonda(c.round);
 }
 async function inicioRonda(r) {
-  const e = canvas.scene, c = N.condiciones(e), m = MISIONES[c.mision], avisos = [], fin = m ? (m.libre ? 7 : { silent: 7, broadsword: 8 }[c.mision]) : N.pvp() ? 6 : 0;
+  const e = canvas.scene, c = N.condiciones(e), m = MISIONES[c.mision], avisos = [], fin = ultimaRonda(e);
   for (const d of N.fichas(e).filter(d => d.actor.system.cat === "globo" && r > 1)) { const alt = d.actor.system.alt - 1; await d.actor.update({ "system.alt": Math.max(0, alt), "system.turno.movido": true }); if (alt <= 0) { await d.update({ hidden: true }); avisos.push(`${d.name} toca tierra.`); } }
   if (c.mision === "broadsword") for (const d of N.fichas(e).filter(d => d.getFlag(ID, "globo"))) { const alt = d.actor.system.alt - 1; await d.actor.update({ "system.alt": Math.max(0, alt), "system.turno.movido": true, "system.turno.actuado": true }); if (alt <= 0) await d.unsetFlag(ID, "globo"); }
   if (c.mision === "pathfinder") { const t = await N.dados("1d6"), k = t.total <= 3 ? "" : t.total <= 5 ? "leve" : "violenta"; await e.setFlag(ID, "condiciones", { ...c, arena: k }); avisos.push(`Tormenta de Arena (${t.total}): ${k === "" ? "tranquilo" : k === "leve" ? "Cobertura para los ANJ en tierra" : "sin disparos a tierra a Larga Distancia"}.`); }
