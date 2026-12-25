@@ -1,0 +1,33 @@
+{
+  "id": "fox-one",
+  "title": "Fox One: Air Combat Wargame",
+  "description": "Sistema no oficial para jugar a Fox One: Air Combat Wargame (Last Bullet Games) en Foundry VTT, en PvE, PvP y Campaña.",
+  "version": "1.0.0",
+  "compatibility": { "minimum": "13", "verified": "14" },
+  "authors": [{ "name": "Elfonochasis" }],
+  "esmodules": ["module/foxone.mjs"],
+  "styles": [{ "src": "styles/foxone.css", "layer": "system" }],
+  "languages": [
+    { "lang": "es", "name": "Español", "path": "lang/es.json" },
+    { "lang": "en", "name": "English", "path": "lang/es.json" }
+  ],
+  "documentTypes": {
+    "Actor": { "caza": { "htmlFields": ["notas"] }, "activo": { "htmlFields": ["notas"] }, "piloto": { "htmlFields": ["notas"] }, "escuadron": { "htmlFields": ["notas"] } },
+    "Item": { "arma": { "htmlFields": ["descripcion"] } }
+  },
+  "packs": [
+    { "name": "cazas", "label": "Alas de Acero: cazas", "path": "packs/cazas", "type": "Actor", "system": "fox-one", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "activos", "label": "Activos No Jugadores", "path": "packs/activos", "type": "Actor", "system": "fox-one", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "armamento", "label": "Armamento", "path": "packs/armamento", "type": "Item", "system": "fox-one", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "escenas", "label": "Áreas de Operaciones", "path": "packs/escenas", "type": "Scene", "system": "fox-one", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } },
+    { "name": "referencia", "label": "Referencia rápida y Misiones", "path": "packs/referencia", "type": "JournalEntry", "system": "fox-one", "ownership": { "PLAYER": "OBSERVER", "ASSISTANT": "OWNER" } }
+  ],
+  "packFolders": [{ "name": "Fox One", "sorting": "m", "color": "#8a2d0a", "packs": ["cazas", "activos", "armamento", "escenas", "referencia"] }],
+  "grid": { "type": 0, "distance": 2, "units": "cm" },
+  "primaryTokenAttribute": "blindaje",
+  "secondaryTokenAttribute": "fuel",
+  "socket": false,
+  "url": "https://github.com/elfonochasis/foundryvtt_foxone",
+  "manifest": "https://github.com/elfonochasis/foundryvtt_foxone/releases/latest/download/system.json",
+  "download": "https://github.com/elfonochasis/foundryvtt_foxone/releases/latest/download/fox-one.zip"
+}

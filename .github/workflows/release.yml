@@ -1,0 +1,43 @@
+name: Release
+
+# Cada commit en main compila los compendios, pasa las pruebas y publica una release con el zip y el system.json
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # el número de versión cuenta los commits
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+      - name: Versión y manifiesto
+        id: ver
+        run: |
+          VERSION="$(jq -r .version system.json | cut -d. -f1,2).$(git rev-list --count HEAD)"
+          URL="https://github.com/${GITHUB_REPOSITORY}"
+          jq --arg v "$VERSION" --arg u "$URL" '.version=$v | .url=$u | .bugs=($u+"/issues") | .manifest=($u+"/releases/latest/download/system.json") | .download=($u+"/releases/download/v"+$v+"/fox-one.zip")' system.json > tmp.json && mv tmp.json system.json
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - run: zip -qr fox-one.zip system.json README.md module styles templates lang assets packs
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          git log -1 --pretty=%B > notas.txt
+          gh release create "v${VERSION}" fox-one.zip system.json --target "$GITHUB_SHA" --title "v${VERSION}" --notes-file notas.txt --latest

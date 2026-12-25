@@ -1,0 +1,163 @@
+/* Secuencia de Ronda, despliegue, refuerzos, zonas y generador de Batalla Libre */
+import { ACTIVOS, AREAS, CAZAS, ESCENARIOS, MISIONES, OPOSICION } from "./contenido.mjs";
+import * as G from "./geometria.mjs";
+import * as R from "./reglas.mjs";
+import * as N from "./nucleo.mjs";
+import { misilesPendientes } from "./juego.mjs";
+const { ID } = N;
+
+export const fichaSrc = (actor, bando = actor.system.bando) => { const s = actor.system, t = bando === "rojo" ? "roja" : bando === "gris" ? "gris" : "azul"; return `systems/${ID}/assets/fichas/${actor.type === "caza" ? `caza-${R.letra(s.clase || "C").toLowerCase()}` : actor.getFlag(ID, "icono") ?? "instalacion"}-${t}.svg`; };
+
+/* ============ Ronda ============ */
+const TURNO0 = { movido: false, actuado: false, ews: false }, TURNO_CAZA = { ...TURNO0, pa: 0, ataques: 0, categoria: "", extraPA: false, sinPA: false, sinNaranja: false, defensa: 0, avPen: 0, predestinado: false, respuesta: "" };
+export async function iniciar() {
+  if (!canvas.scene) return N.aviso("Abre una escena antes de empezar.");
+  const F = N.fichas(canvas.scene); if (!F.length) return N.aviso("Coloca las fichas en la escena antes de empezar.");
+  const c = game.combat ?? await Combat.implementation.create({ scene: canvas.scene.id, active: true }), faltan = F.filter(d => !c.combatants.some(x => x.tokenId === d.id));
+  if (faltan.length) await c.createEmbeddedDocuments("Combatant", faltan.map(d => ({ tokenId: d.id, sceneId: canvas.scene.id, actorId: d.actorId, initiative: 0 })));
+  await limpiar(canvas.scene, true); await c.setFlag(ID, "fase", "movimiento"); if (!c.started) await c.startCombat();
+  if (N.pvp()) await iniciativa(c);
+  await inicioRonda(1);
+}
+async function iniciativa(c) {
+  const a = await N.dados("1d20"); let b = await N.dados("1d20"); while (b.total === a.total) b = await N.dados("1d20");
+  const gana = a.total > b.total ? "azul" : "rojo"; await c.setFlag(ID, "iniciativaImpar", gana);
+  await N.tarjeta({ titulo: "Iniciativa", sub: `Azul ${a.total}, Rojo ${b.total}`, resultado: `El bando ${gana} elige color y quién tiene la Iniciativa en las Rondas impares`, texto: "Se asigna al ganador; cámbialo en el Panel de Misión si decide lo contrario.", rolls: [a.roll, b.roll] });
+}
+async function limpiar(escena, todo = false) {
+  for (const d of escena.tokens.filter(t => t.actor && ["caza", "activo"].includes(t.actor.type))) await d.actor.update({ "system.turno": { ...(d.actor.type === "caza" ? TURNO_CAZA : TURNO0), ...(todo ? { ewd: false, ...(d.actor.type === "caza" ? { ewsd: false } : {}) } : {}) } });
+  for (const m of N.misiles(escena)) await m.update({ [`flags.${ID}.misil.movido`]: false });
+}
+export async function avanzar() {
+  const c = N.combate(); if (!c) return iniciar();
+  const escena = canvas.scene, f = N.fase(), F = N.fichas(escena), pend = F.filter(d => f === "movimiento" ? !d.actor.system.turno.movido && (d.actor.type === "caza" || d.actor.system.movil.tiene) : !d.actor.system.turno.actuado && (d.actor.type === "caza" ? d.actor.system.paQuedan > 0 : d.actor.system.operativo));
+  if (pend.length && !await N.confirmar(null, "Faltan activaciones", `<p>${pend.length} ${pend.length === 1 ? "Activo no ha" : "Activos no han"} actuado: ${pend.map(d => N.esc(d.name)).join(", ")}.</p>`, "Avanzar igualmente", "Volver")) return;
+  if (f === "movimiento") {
+    await misilesPendientes(escena); await c.setFlag(ID, "fase", "cabina");
+    for (const d of N.fichas(escena)) if (d.actor.system.turno.ewd || d.actor.system.turno.ewsd) await d.actor.update({ "system.turno.ewd": false, ...(d.actor.type === "caza" ? { "system.turno.ewsd": false } : {}) });
+    return N.tarjeta({ titulo: "Fase de Cabina", sub: `Ronda ${c.round}. Cada caza dispone de 2 PA.` });
+  }
+  await limpiar(escena); await c.setFlag(ID, "fase", "movimiento"); await c.update({ round: c.round + 1, turn: 0 }); return inicioRonda(c.round);
+}
+async function inicioRonda(r) {
+  const e = canvas.scene, c = N.condiciones(e), m = MISIONES[c.mision], avisos = [], fin = m ? (m.libre ? 7 : { silent: 7, broadsword: 8 }[c.mision]) : N.pvp() ? 6 : 0;
+  for (const d of N.fichas(e).filter(d => d.actor.system.cat === "globo" && r > 1)) { const alt = d.actor.system.alt - 1; await d.actor.update({ "system.alt": Math.max(0, alt), "system.turno.movido": true }); if (alt <= 0) { await d.update({ hidden: true }); avisos.push(`${d.name} toca tierra.`); } }
+  if (c.mision === "broadsword") for (const d of N.fichas(e).filter(d => d.getFlag(ID, "globo"))) { const alt = d.actor.system.alt - 1; await d.actor.update({ "system.alt": Math.max(0, alt), "system.turno.movido": true, "system.turno.actuado": true }); if (alt <= 0) await d.unsetFlag(ID, "globo"); }
+  if (c.mision === "pathfinder") { const t = await N.dados("1d6"), k = t.total <= 3 ? "" : t.total <= 5 ? "leve" : "violenta"; await e.setFlag(ID, "condiciones", { ...c, arena: k }); avisos.push(`Tormenta de Arena (${t.total}): ${k === "" ? "tranquilo" : k === "leve" ? "Cobertura para los ANJ en tierra" : "sin disparos a tierra a Larga Distancia"}.`); }
+  if (m?.globos && r % 2 === 0 && r <= 6) { const t = await N.dados("1d6"); if (t.total >= 4) { const p = await posicionAleatoria(e); await colocar(e, "globo", { ...p, bando: "gris" }); avisos.push(`Aparece un Globo de Recompensa (${t.total}).`); } }
+  const ref = m?.ref[r], L = Array.isArray(ref) ? ref : ref?.[c.dificultad];
+  if (L?.length) { await refuerzos(e, L, m, c, r); avisos.push(`Refuerzos: ${L.map(k => nombreDe(k.replace("*", ""), c)).join(", ")}.`); }
+  if (N.pvp() && c.escenario === "suministros") { const libre = !N.fichas(e).some(d => d.actor.system.cat === "globo" && G.dist(N.pieza(d), centro(e)) < 20); for (let i = 0; i < 2; i++) await colocar(e, "globo", { ...(i === 0 && libre ? centro(e) : await posicionAleatoria(e)), alt: 4, bando: "gris" }); avisos.push("Se colocan 2 Globos a Alt 4."); }
+  if (fin && r === fin) avisos.push("Es la última Ronda.");
+  await N.tarjeta({ titulo: `Ronda ${r}`, sub: `Fase de Movimiento${N.pvp() ? `. Iniciativa: ${bandoIniciativa(r)}` : ""}`, texto: avisos.map(N.esc).join("<br>") });
+}
+export const bandoIniciativa = r => { const i = N.combate()?.getFlag(ID, "iniciativaImpar") ?? "azul"; return r % 2 ? i : i === "azul" ? "rojo" : "azul"; };
+
+/* ============ Mesa: posicionamiento ============ */
+export const mesa = e => e.getFlag(ID, "mesa") ?? (() => { const d = e.dimensions, k = N.pxmm(e), l = Math.min(d.sceneWidth, d.sceneHeight) / k; return { x: d.sceneX / k, y: d.sceneY / k, lado: l }; })();
+const centro = e => { const m = mesa(e); return { x: m.x + m.lado / 2, y: m.y + m.lado / 2 }; };
+const dentroMesa = (m, v, eje, r = 10) => Math.max(m[eje] + r, Math.min(m[eje] + m.lado - r, v));
+/** 1d6 vertical y 1d6 horizontal sobre las 6 marcas de cada borde (p. 38) */
+export async function posicionAleatoria(e, r = 10) { const t = await N.dados("2d6"), m = mesa(e), p = n => (n - 1) * m.lado / 5; return { x: dentroMesa(m, m.x + p(t.caras[1]), "x", r), y: dentroMesa(m, m.y + p(t.caras[0]), "y", r), caras: t.caras }; }
+const BORDES = { N: "superior", S: "inferior", O: "izquierdo", E: "derecho" };
+export async function entradaRefuerzo(e) {
+  const b = MISIONES[N.condiciones(e).mision]?.bordes?.length ? MISIONES[N.condiciones(e).mision].bordes : ["N", "S", "O", "E"], borde = b[Math.floor(Math.random() * b.length)], t = await N.dados("1d6"), m = mesa(e), q = (t.total - 1) * m.lado / 5;
+  const p = { N: { x: m.x + q, y: m.y }, S: { x: m.x + q, y: m.y + m.lado }, O: { x: m.x, y: m.y + q }, E: { x: m.x + m.lado, y: m.y + q } }[borde];
+  return { x: dentroMesa(m, p.x, "x"), y: dentroMesa(m, p.y, "y"), nombre: BORDES[borde], punto: t.total };
+}
+
+/* ============ Fichas ============ */
+const nombreDe = (k, c) => k === "caza" ? CAZAS[c.oposicion]?.nombre ?? `Caza ${c.dificultad}` : (CAZAS[k] ?? ACTIVOS[k]).nombre;
+async function actorDe(k) {
+  const f = game.actors.find(a => a.getFlag(ID, "clave") === k && a.getFlag(ID, "plantilla")); if (f) return f;
+  const pack = game.packs.get(`${ID}.${CAZAS[k] ? "cazas" : "activos"}`), idx = await pack.getIndex({ fields: [`flags.${ID}.clave`] }), i = idx.find(x => foundry.utils.getProperty(x, `flags.${ID}.clave`) === k);
+  const carpeta = game.folders.find(x => x.type === "Actor" && x.getFlag(ID, "anj")) ?? await Folder.create({ name: "Fox One: ANJ", type: "Actor", flags: { [ID]: { anj: true } } });
+  return game.actors.importFromCompendium(pack, i._id, { folder: carpeta.id, [`flags.${ID}.plantilla`]: true });
+}
+/** Coloca un ANJ. op: x, y (mm), h, bando, alt, rasgos */
+export async function colocar(e, clave, op) {
+  const a = await actorDe(clave), caza = a.type === "caza", bando = op.bando ?? "rojo", doc = { parent: e, width: a.prototypeToken.width, height: a.prototypeToken.height };
+  const n = e.tokens.filter(t => t.actorId === a.id).length + 1, sys = { bando, rasgos: op.rasgos ?? [], ...(op.alt !== undefined ? { alt: op.alt } : {}), ...(caza ? { anj: true } : {}), ...(op.blindaje ? { blindaje: { value: a.system.blindaje.max + op.blindaje, max: a.system.blindaje.max + op.blindaje } } : {}), ...(op.turno ? { turno: op.turno } : {}), ...(op.objetivo ? { objetivo: op.objetivo } : {}) };
+  const t = await a.getTokenDocument({ ...N.aToken(doc, { x: op.x, y: op.y, h: op.h ?? 0 }), name: `${op.nombre ?? a.name} ${n}`, actorLink: false, disposition: bando === "azul" ? 1 : bando === "gris" ? 0 : -1, texture: { src: fichaSrc(a, bando) }, delta: { system: sys }, flags: { [ID]: op.globo ? { globo: true } : {} } }, { parent: e });
+  const [tk] = await e.createEmbeddedDocuments("Token", [t.toObject()]); const c = N.combate(); if (c) await c.createEmbeddedDocuments("Combatant", [{ tokenId: tk.id, sceneId: e.id, actorId: a.id, initiative: 0 }]); return tk;
+}
+async function refuerzos(e, L, m, c, r) {
+  for (const k of L) {
+    const azar = k.endsWith("*"), clave = k.replace("*", "") === "caza" ? c.oposicion : k.replace("*", ""), aero = m.aeroTanques && azar, p = azar ? await posicionAleatoria(e) : await entradaRefuerzo(e), q = centro(e), globo = clave === "globo";
+    const F = N.fichas(e).filter(d => d.actor.system.bando === "azul"), o = F.map(d => N.pieza(d)).sort((a, b) => G.dist(a, p) - G.dist(b, p))[0] ?? q;
+    await colocar(e, clave, { ...p, h: G.rumbo(p, o), rasgos: m.rasgos?.[clave], alt: globo || aero ? 3 : undefined, globo: aero, nombre: globo && !m.libre ? "Globo Vírico" : undefined, objetivo: blancoMision(e, m, clave, p), turno: azar ? undefined : { movido: true } });
+  }
+}
+/** Objetivo «Atacar a» impreso en la Misión: el Activo aliado más cercano de ese tipo */
+function blancoMision(e, m, clave, p) { const k = m.blancos?.[clave]; if (!k) return undefined; const o = N.fichas(e).filter(d => d.actor.system.bando === "azul" && d.actor.getFlag(ID, "clave") === k).sort((a, b) => G.dist(N.pieza(a), p) - G.dist(N.pieza(b), p))[0]; return o ? { tipo: "atacar", blanco: o.uuid, puntos: [] } : undefined; }
+const NIVEL = { C: 0, B: 1, A: 2, S: 3 };
+/** Despliega una Misión del capítulo 4 en la escena activa */
+export async function desplegar(id, { dificultad, oposicion, escuadron } = {}) {
+  const m = MISIONES[id], e = canvas.scene; if (!m || !e) return;
+  const M = mesa(e), [x0, y0, x1, y1] = m.m, a = (x, y) => ({ x: dentroMesa(M, M.x + (x - x0) / (x1 - x0) * M.lado, "x"), y: dentroMesa(M, M.y + (y - y0) / (y1 - y0) * M.lado, "y") }), q = centro(e);
+  await e.setFlag(ID, "condiciones", { ...N.condiciones(e), mision: id, dificultad: dificultad ?? m.dif[0], oposicion: oposicion ?? "", ...(m.libre ? {} : { noche: m.noche ?? 0, viento: m.viento ?? 0, radar: m.radar ?? 0, av: 0, arena: "" }) });
+  const pts = m.puntos?.map(([n, x, y]) => ({ n, ...a(x, y) })) ?? [], k = N.pxmm(e);
+  for (const [c, x, y] of m.aliados ?? []) {
+    const p = a(x, y), dst = c === "ac130" ? { x: M.x + M.lado, y: M.y + M.lado } : pts.map(z => ({ ...z, d: G.dist(p, z) })).sort((i, j) => i.d - j.d)[0];
+    await colocar(e, c, { ...p, h: G.rumbo(p, dst ?? q), bando: "azul", nombre: c === "ac130" ? "Killer Whale" : undefined, objetivo: dst ? { tipo: "desplazarse", blanco: "", puntos: [{ x: dst.x * k, y: dst.y * k }] } : undefined });
+  }
+  for (const [clave, x, y, d] of m.u) {
+    if (m.libre && (d[0] === "=" ? d[1] !== dificultad : NIVEL[d] > NIVEL[dificultad])) continue;
+    const c = clave === "caza" ? oposicion : clave, p = a(x, y);
+    await colocar(e, c, { ...p, h: G.rumbo(p, q), rasgos: m.rasgos?.[c], objetivo: blancoMision(e, m, c, p), blindaje: CAZAS[c] ? m.blindaje : 0, bando: "rojo", nombre: c === "globo" ? "Globo Vírico" : undefined });
+  }
+  for (const z of pts) await e.createEmbeddedDocuments("Drawing", [{ shape: { type: "e", width: 60, height: 60 }, x: z.x * k - 30, y: z.y * k - 30, text: z.n[0], fontSize: 36, textColor: "#ffffff", fillType: 1, fillColor: "#1d3a86", fillAlpha: 0.8, strokeColor: "#ffffff", strokeWidth: 3 }]);
+  if (m.nubes || m.turb) await zonasAleatorias(e, m.nubes ?? 0, m.turb ?? 0);
+  const esc = escuadron ? game.actors.get(escuadron) : null;
+  if (esc) await desplegarEscuadron(e, esc, m.azul.map(([x, y]) => a(x, y)));
+  await N.tarjeta({ titulo: m.nombre, sub: `${AREAS[m.area]}. Dificultad ${dificultad ?? m.dif}`, texto: `<b>Objetivo.</b> ${N.esc(m.objetivo ?? "Destruir el máximo de unidades enemigas antes del final de la Ronda 7.")}<br><b>Reglas.</b> ${N.esc(m.reglas ?? m.datos ?? "Ninguna.")}` });
+}
+export async function desplegarEscuadron(e, esc, P) {
+  const q = centro(e), V = esc.system.hangar.map(u => fromUuidSync(u)).filter(a => a?.type === "caza" && !a.system.inoperativo && !a.system.enAMC).slice(0, P.length);
+  for (const [i, a] of V.entries()) {
+    if (e.tokens.some(t => t.actorId === a.id)) continue; const p = P[i];
+    const t = await a.getTokenDocument({ ...N.aToken({ parent: e, width: 1, height: 1 }, { ...p, h: G.rumbo(p, q) }), actorLink: true, texture: { src: fichaSrc(a) } }, { parent: e });
+    await a.update({ "system.vn": 2, "system.alt": 2 }); await e.createEmbeddedDocuments("Token", [t.toObject()]);
+  }
+}
+
+/* ============ Zonas ============ */
+/* Contornos de las Plantillas de Nubes y Turbulencias (p. 125 y 126), en mm */
+const mm = P => P.map(([x, y]) => [x * 0.3624, y * 0.3624]);
+const CONTORNO = {
+  nubes: [mm([[285,70],[345,88],[420,125],[490,165],[517,230],[515,300],[490,370],[440,388],[350,385],[290,410],[245,448],[205,456],[160,435],[115,365],[90,300],[95,240],[120,200],[200,165],[222,130],[232,90]]), mm([[400,437],[450,455],[505,520],[520,600],[520,680],[485,740],[420,758],[340,762],[290,735],[230,712],[160,722],[100,705],[82,655],[95,600],[140,545],[205,503],[270,525],[330,490],[360,455]])],
+  turbulencias: [mm([[300,69],[360,78],[420,110],[465,165],[484,235],[480,310],[450,370],[400,412],[330,434],[240,448],[170,425],[125,370],[90,310],[84,280],[92,230],[105,180],[135,135],[190,97],[245,75]]), mm([[385,461],[440,470],[485,505],[498,560],[504,600],[495,665],[460,715],[410,740],[340,744],[250,735],[180,715],[110,692],[82,665],[76,620],[95,570],[140,525],[195,490],[260,484],[320,470]])]
+};
+export async function crearZona(e, tipo, { x, y, alt = 0, i = 0 }) {
+  const base = CONTORNO[tipo] ?? CONTORNO.nubes, P = base[i % base.length], k = N.pxmm(e), M = mesa(e), xs = P.map(p => p[0]), ys = P.map(p => p[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), cx = Math.min(...xs) + w / 2, cy = Math.min(...ys) + h / 2;
+  const X = Math.max(M.x + w / 2, Math.min(M.x + M.lado - w / 2, x)), Y = Math.max(M.y + h / 2, Math.min(M.y + M.lado - h / 2, y)), N_ = { nubes: "Nubes", turbulencias: "Turbulencias", peligroso: "Terreno Peligroso", cobertura: "Cobertura" }[tipo];
+  return e.createEmbeddedDocuments("Region", [{ name: `${N_}${alt ? ` (Alt ${alt})` : ""}`, color: { nubes: "#dfe8ee", turbulencias: "#f26a21", peligroso: "#c22a1e", cobertura: "#5b8f3a" }[tipo], visibility: CONST.REGION_VISIBILITY.ALWAYS, shapes: [{ type: "polygon", hole: false, points: P.flatMap(([a, b]) => [Math.round((a - cx + X) * k), Math.round((b - cy + Y) * k)]) }], flags: { [ID]: { zona: { tipo, alt } } } }]);
+}
+export async function zonasAleatorias(e, nubes, turb) {
+  const alt = async () => R.alturaZona((await N.dados("1d6")).total);
+  if (nubes) { const a = await alt(); for (let i = 0; i < nubes; i++) await crearZona(e, "nubes", { ...await posicionAleatoria(e), alt: a, i }); }
+  if (turb) { const a = await alt(); for (let i = 0; i < turb; i++) await crearZona(e, "turbulencias", { ...await posicionAleatoria(e), alt: a, i }); }
+}
+
+/* ============ Batalla Libre (p. 67-69) ============ */
+export async function batallaLibre(dificultad, op = "") {
+  const t = async (f, x) => { const r = await N.dados(f); x.push(r.roll); return r.total; }, rolls = [], ids = ["burning", "fleet", "earthquake", "jungle"];
+  const n0 = op ? 0 : await t("1d20", rolls), id = op || ids[Math.ceil(n0 / 5) - 1], m = MISIONES[id], nz = await t("1d6", rolls), z = R.NUBES[nz], nh = await t("1d6", rolls), no = await t("1d6", rolls), ne = await t("1d6", rolls), ent = R.ENTORNO(ne), opo = OPOSICION[dificultad][no - 1];
+  let e = canvas.scene; const src = game.scenes.find(s => s.getFlag(ID, "area") === m.area);
+  if (src) e = src; else { const pack = game.packs.get(`${ID}.escenas`), i = (await pack.getIndex({ fields: [`flags.${ID}.area`] })).find(x => foundry.utils.getProperty(x, `flags.${ID}.area`) === m.area); if (i) e = await game.scenes.importFromCompendium(pack, i._id); }
+  if (canvas.scene?.id !== e.id) { await e.activate(); await new Promise(r => canvas.scene?.id === e.id && canvas.ready ? r() : Hooks.once("canvasReady", r)); }
+  await e.setFlag(ID, "condiciones", { mision: id, dificultad, oposicion: opo, noche: nh > 3 ? 2 : 0, viento: ent.viento ?? 0, radar: ent.radar ?? 0, av: ent.av ?? 0 });
+  await zonasAleatorias(e, z.n, z.u);
+  await N.tarjeta({ titulo: `Batalla Libre: ${m.nombre}`, sub: `Dificultad ${dificultad}. ${AREAS[m.area]}`, rolls, filas: [...(n0 ? [{ t: "Operación (1d20)", v: n0, crudo: true }] : []), { t: `Nubes y Turbulencias (${nz})`, v: z.t, crudo: true }, { t: `Hora (${nh})`, v: nh > 3 ? "Nocturna" : "Diurna", crudo: true }, { t: `Oposición Aérea (${no})`, v: CAZAS[opo].nombre, crudo: true }, { t: `Entorno (${ne})`, v: ent.t, crudo: true }, { t: "Recompensa base", v: `${R.RECOMPENSA_LIBRE[dificultad].toLocaleString("es")} Créditos`, crudo: true }] });
+  return { id, dificultad, oposicion: opo };
+}
+/** Recompensa de la Misión: base + enemigos destruidos + aliados supervivientes (p. 54 y 59) */
+export function recompensa(e) {
+  const c = N.condiciones(e), m = MISIONES[c.mision], F = e.tokens.filter(t => ["caza", "activo"].includes(t.actor?.type)), L = [];
+  if (m) L.push({ t: m.nombre, v: m.libre ? R.RECOMPENSA_LIBRE[c.dificultad] ?? 0 : m.recompensa });
+  let g = 0;
+  for (const d of F) { const s = d.actor.system; if (s.cat === "globo") { if (s.destruido && m?.globos) L.push({ t: d.name, globo: ++g, v: 0 }); continue; }
+    const v = d.actor.type === "caza" ? R.RECOMPENSA_DERRIBO[R.letra(s.clase)] : s.recompensa; if (s.bando === "rojo" && s.estado === "derribado") L.push({ t: `${d.name} destruido`, v }); if (s.bando === "azul" && s.anj && s.estado !== "derribado") L.push({ t: `${d.name} a salvo`, v }); }
+  return L;
+}
+export { ESCENARIOS };

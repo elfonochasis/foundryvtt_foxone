@@ -1,0 +1,97 @@
+<div class="placa {{#if derribado}}es-derribado{{/if}}">
+<header class="cabecera">
+  <div class="caja clase"><span>Clase</span>{{#if edicion}}<input name="system.rol" value="{{s.rol}}" aria-label="Rol"><input class="letra" name="system.clase" value="{{s.clase}}" aria-label="Clase">{{else}}<em>{{s.rol}}</em><strong>{{s.clase}}</strong>{{/if}}</div>
+  {{#if edicion}}<input class="modelo" name="name" value="{{actor.name}}" aria-label="Nombre">{{else}}<h1 class="modelo">{{actor.name}}</h1>{{/if}}
+  <div class="caja piloto"><span>Piloto</span>{{#if edicion}}<select name="system.piloto" aria-label="Piloto"><option value="">Sin asignar</option>{{#each pilotos}}<option value="{{uuid}}" {{#if sel}}selected{{/if}}>{{nombre}}</option>{{/each}}</select>{{else if piloto}}<button type="button" class="enlace" data-action="abrir" data-uuid="{{piloto.uuid}}">{{piloto.name}}</button>{{else}}<em>Sin asignar</em>{{/if}}</div>
+</header>
+<nav class="mandos" aria-label="Opciones de la hoja">
+  <div class="bandos" role="group" aria-label="Bando">{{#each bandos}}<button type="button" data-action="bando" data-bando="{{b}}" class="bando-{{b}}" aria-pressed="{{activo}}">{{#if (fox-eq b "azul")}}Azul{{else}}Rojo{{/if}}</button>{{/each}}</div>
+  {{#if s.anj}}<button type="button" class="boton" data-action="anj">{{fox-gi "auxiliares"}} Activar ANJ</button>{{/if}}
+  <span class="hueco"></span>
+  <button type="button" class="boton" data-action="configurar">{{fox-gi "armas"}} Armamento</button>
+  <button type="button" class="boton" data-action="reponer">{{fox-gi "fuel"}} Reponer</button>
+  <button type="button" class="boton" data-action="editar" aria-pressed="{{edicion}}">{{fox-gi "auxiliares"}} {{#if edicion}}Terminar edición{{else}}Editar ficha{{/if}}</button>
+</nav>
+{{#if derribado}}<p class="aviso-estado">Caza Derribado. <button type="button" class="boton" data-action="revivir">Devolver al juego</button></p>{{/if}}
+
+<section class="atributos" aria-label="Atributos">
+{{#each atributos}}
+  <div class="atributo {{#if danado}}danado{{/if}}">
+    <abbr title="{{n}}">{{sig}}</abbr>
+    {{#if ../edicion}}<input class="activo" type="number" name="system.atributos.{{k}}.valor" value="{{valor}}" aria-label="{{n}}: Atributo Activo"><span class="lateral"><input type="number" name="system.atributos.{{k}}.pasivo" value="{{pasivo}}" aria-label="{{n}}: Bonificador Pasivo"><input type="number" name="system.atributos.{{k}}.p" value="{{p}}" aria-label="{{n}}: Penalizador por daño"></span>
+    {{else}}<button type="button" class="activo" data-action="chequeo" data-atr="{{k}}" {{#if vacio}}disabled{{/if}} aria-label="Chequeo de {{n}}: {{valor}}" data-tooltip="Chequeo de {{n}}">{{#if vacio}}-{{else}}{{valor}}{{/if}}</button><span class="pasivo" data-tooltip="{{#if danado}}Penalizador por daño{{else}}Bonificador Pasivo{{/if}}">{{#if danado}}P{{p}}{{else if pasivo}}{{pasivo}}{{else}}-{{/if}}</span>{{/if}}
+  </div>
+{{/each}}
+</section>
+
+<section class="estado">
+  <div class="radar">
+    <h2>{{fox-gi "radar"}} Objetivos fijados</h2>
+    {{#if sinRadar}}<p class="vacio">Este caza no cuenta con radar.</p>{{else}}
+    <ul class="ranuras">{{#each ranuras}}<li class="{{#if this}}fijada{{/if}}">{{#if this}}<span>{{nombre}}</span><button type="button" class="mini" data-action="datalink" data-uuid="{{uuid}}" aria-label="Compartir {{nombre}} por Data Link" data-tooltip="Data Link con el aliado marcado">{{fox-gi "datalink"}}</button><button type="button" class="mini" data-action="soltar" data-uuid="{{uuid}}" aria-label="Soltar {{nombre}}" data-tooltip="Soltar blanco"><i class="fa-solid fa-xmark"></i></button>{{else}}<span>Ranura libre</span>{{/if}}</li>{{/each}}</ul>
+    {{#unless s.radar.encendido}}<p class="alerta">Radar apagado</p>{{/unless}}{{/if}}
+  </div>
+  <div class="recursos">
+  {{#each recursos}}<div class="recurso"><span class="rot">{{fox-gi i}} {{n}}</span>{{#if ../edicion}}<input type="number" name="system.{{k}}.max" value="{{max}}" min="0" aria-label="{{n}} máximo"><input type="number" name="system.{{k}}.value" value="{{value}}" min="0" aria-label="{{n}} actual">{{else}}<b>{{value}}</b><span class="pips">{{#each pips}}<button type="button" class="pip {{#if lleno}}lleno{{/if}}" data-action="pip" data-recurso="{{../k}}" data-n="{{n}}" aria-label="{{../n}} {{n}}"></button>{{/each}}</span>{{/if}}</div>{{/each}}
+  </div>
+</section>
+
+<section class="navegacion {{#unless faseMov}}inactiva{{/unless}}">
+  <div class="mfd">
+    <header><h2>Navegación</h2><p>{{#if s.turno.movido}}Movimiento realizado{{else if descontrol}}Sin control{{else if faseMov}}Elige VN, Alt y plantilla{{else}}Fase de Cabina{{/if}}</p></header>
+    {{#if descontrol}}
+    <div class="descontrol"><strong>{{#if (fox-eq s.estado "perdida")}}Pérdida{{else}}Barrena{{/if}}</strong><p>{{#if (fox-eq s.estado "perdida")}}Chequeo de Maniobra y Velocidad para recuperar el control.{{else}}Chequeo de Velocidad, Maniobra y Tasa de Ascenso con Penalizador de 4.{{/if}}</p>
+      <div><button type="button" class="tecla" data-action="recuperar">Recuperar control</button><button type="button" class="tecla" data-action="recuperar" data-fuel="1" {{#unless s.fuel.value}}disabled{{/unless}}>{{#if (fox-eq s.estado "perdida")}}Salir con 1 Fuel{{else}}Gastar 1 Fuel (+3){{/if}}</button></div></div>
+    {{else}}
+    <div class="diales">
+      <div class="dial" role="group" aria-label="Velocidad de Navegación"><span>VN</span>{{#each vns}}<button type="button" data-action="planVN" data-v="{{v}}" class="{{#if real}}real{{/if}}" aria-pressed="{{sel}}" {{#unless ok}}disabled{{/unless}}>{{v}}</button>{{/each}}</div>
+      <div class="plantillas">
+        {{#each giros}}<div class="giro color-{{color}} {{#if bloqueada}}bloqueada{{/if}}"><div class="lados">{{#each lados}}<button type="button" data-action="elegir" data-tpl="{{../id}}" data-lado="{{l}}" aria-pressed="{{activo}}" aria-label="{{../nombre}} {{nombre}}" data-tooltip="{{../nombre}}{{#unless (fox-eq ../id "recta")}}, {{nombre}}{{/unless}}" {{#if ../bloqueada}}disabled{{/if}}><svg viewBox="{{svg.caja}}" aria-hidden="true"><path d="{{svg.d}}"/></svg></button>{{/each}}</div><p>{{nombre}}{{#if atr}} <b>{{prob}} %</b><small>{{atr}}</small>{{/if}}</p></div>{{/each}}
+      </div>
+      <div class="dial alt" role="group" aria-label="Altitud"><span>Alt</span>{{#each alts}}<button type="button" data-action="planAlt" data-v="{{v}}" class="{{#if real}}real{{/if}}" aria-pressed="{{sel}}" {{#unless ok}}disabled{{/unless}}>{{v}}</button>{{/each}}</div>
+    </div>
+    <div class="especiales">{{#each especiales}}<button type="button" class="tecla" data-action="elegir" data-especial="{{k}}" aria-pressed="{{activo}}" {{#unless ok}}disabled{{/unless}} data-tooltip="Éxito: {{exito}} Fallo: {{fallo}}"><b>{{nombre}}</b><small>{{#if ok}}{{prob}} %, 1 Fuel{{else}}{{req}}{{/if}}</small></button>{{/each}}</div>
+    <footer><p>{{#if posc}}Subir 2 VN gasta 1 Fuel (Poscombustión).{{/if}}{{#if pvp}} En PvP elegir plantilla es declararla: no hay vista previa.{{/if}}</p><button type="button" class="ejecutar" data-action="ejecutar" {{#unless listo}}disabled{{/unless}}>Ejecutar maniobra</button></footer>
+    {{/if}}
+  </div>
+</section>
+
+<section class="combate">
+  <div class="danos">
+    <h2>Daño estructural</h2>
+    <ol>{{#each sistemas}}<li class="{{#if roto}}roto{{else if n}}tocado{{/if}}"><button type="button" data-action="sistema" data-sis="{{id}}" data-tooltip="{{efecto}}" aria-label="{{nombre}}: {{#if roto}}inutilizado{{else if n}}dañado{{else}}intacto{{/if}}"><i>{{i}}</i><span>{{nombre}}</span><b>{{p}}</b><em>{{#if roto}}Inutilizado{{else if n}}Dañado{{/if}}</em></button></li>{{/each}}</ol>
+  </div>
+  <div class="armamento">
+    <h2>Armamento <span class="carga {{#if excede}}excede{{/if}}">Carga {{s.peso}} / {{#if edicion}}<input type="number" step="0.5" name="system.carga" value="{{s.carga}}" aria-label="Carga máxima">{{else}}{{s.carga}}{{/if}}</span></h2>
+    <p class="blanco">{{#if obj}}<img src="{{obj.img}}" alt=""> {{#if obj.enemigo}}Blanco: <b>{{obj.nombre}}</b>{{else}}Aliado marcado: <b>{{obj.nombre}}</b>{{/if}}{{else}}Marca un blanco con T para ver la solución de tiro.{{/if}}</p>
+    <table><thead><tr><th>Arma</th><th>U</th><th><abbr title="Guiado">G</abbr></th><th><abbr title="Alcance">A</abbr></th><th><abbr title="Daño">D</abbr></th><th><abbr title="Peso">P</abbr></th><th><span class="oculto">Disparo</span></th></tr></thead>
+    <tbody>{{#each armas}}<tr data-item="{{id}}" class="{{#if w.perdida}}perdida{{/if}}"><td><button type="button" class="nombre-arma" data-action="item">{{nombre}}{{#if at}}*{{/if}}</button>{{#if motivo}}<small>{{motivo}}</small>{{/if}}{{#if larga}}<small>Larga Distancia</small>{{/if}}</td>
+      <td class="us">{{#unless pod}}{{#each marcas}}<button type="button" class="u {{#if usada}}usada{{/if}}" data-action="unidad" data-n="{{n}}" aria-label="Unidad {{n}}"></button>{{/each}}{{/unless}}</td><td>{{w.g}}</td><td>{{w.a}}</td><td>{{#if w.d}}{{w.d}}{{else}}-{{/if}}</td><td>{{w.peso}}</td>
+      <td class="accion">{{#if bomba}}<small>Al sobrevolar</small>{{else}}<button type="button" class="disparo" data-action="disparar" {{#if w.perdida}}disabled{{/if}}>{{#if pod}}Activar{{else if (fox-eq w.categoria "bvr")}}Lanzar{{else}}Disparar{{/if}}{{#if prob}} <b>{{prob}} %</b>{{/if}}</button>{{/if}}</td></tr>{{else}}<tr><td colspan="7" class="vacio">Sin armas. Usa Armamento para equipar el caza.</td></tr>{{/each}}</tbody></table>
+  </div>
+</section>
+
+<section class="cabina {{#unless faseCab}}inactiva{{/unless}}">
+  <h2>Procedimientos de cabina <span class="pas" aria-label="{{s.paQuedan}} Puntos de Acción">{{#each pas}}<i class="{{#if this}}libre{{/if}}"></i>{{/each}} {{s.paQuedan}} PA</span></h2>
+  <div class="acciones">
+    <button type="button" class="boton" data-action="fijar">{{fox-gi "fijar"}} Fijar objetivo</button>
+    <button type="button" class="boton" data-action="buscar">{{fox-gi "buscar"}} Búsqueda</button>
+    <button type="button" class="boton" data-action="radar">{{fox-gi "radar"}} {{#if s.radar.encendido}}Apagar radar{{else}}Encender radar{{/if}}</button>
+    <button type="button" class="boton" data-action="radio">{{fox-gi "radio"}} Orden de radio</button>
+    {{#unless pvp}}<button type="button" class="boton" data-action="eyectar">{{fox-gi "eyectar"}} Eyección</button>{{/unless}}
+    {{#if s.bombas.length}}<button type="button" class="boton destacado" data-action="bombas">{{fox-gi "bomba"}} Resolver bombas</button>{{/if}}
+    {{#if talentoPA}}<button type="button" class="boton" data-action="concentracion">{{fox-gi "as"}} Concentración (3 PA)</button>{{/if}}
+    {{#if talentoRonda}}<button type="button" class="boton" data-action="predestinado">{{fox-gi "as"}} Predestinado (+3)</button>{{/if}}
+    <button type="button" class="boton" data-action="cono">{{fox-gi "misil-corto"}} Ver Cono de Ataque</button>
+    <button type="button" class="boton" data-action="terminar">{{fox-gi "actuado"}} Terminar activación</button>
+  </div>
+</section>
+
+<section class="inferior">
+  <div class="capacidades"><h2>Capacidades</h2><ul>{{#each capacidades}}{{#if ../edicion}}<li><label><input type="checkbox" name="system.capacidades.{{k}}.tiene" {{#if tiene}}checked{{/if}}> {{nombre}}</label></li>{{else}}<li class="{{#if tiene}}tiene{{/if}}">{{#if tiene}}<button type="button" data-action="capacidad" data-cap="{{k}}" data-tooltip="{{pasiva}} {{uso}}">{{fox-gi k}} <span>{{nombre}}</span>{{#if uso}}<b class="casilla {{#if usado}}usada{{/if}}" aria-label="{{#if usado}}Usada{{else}}Disponible{{/if}}"></b>{{/if}}</button>{{else}}<span>{{nombre}}</span>{{/if}}</li>{{/if}}{{/each}}</ul>
+    {{#if mejoras}}<p class="pista">Mejoras: {{mejoras}}</p>{{/if}}{{#if rasgos}}<p class="pista">Rasgos: {{#each rasgos}}{{nombre}}{{#unless @last}}, {{/unless}}{{/each}}</p>{{/if}}</div>
+  <button type="button" class="foto" data-action="verImagen" aria-label="Ampliar imagen de {{actor.name}}"><img src="{{actor.img}}" alt="{{actor.name}}"></button>
+</section>
+{{#if edicion}}<section class="ficha-edicion"><label>Precio <input type="number" name="system.precio" value="{{s.precio}}"></label><label>Valor de Combate <input type="number" name="system.vc" value="{{s.vc}}"></label><label>VN máxima <input type="number" name="system.vnMax" value="{{s.vnMax}}" min="1" max="3"></label><label>VN <input type="number" name="system.vn" value="{{s.vn}}" min="1" max="3"></label><label>Alt <input type="number" name="system.alt" value="{{s.alt}}" min="0" max="3"></label><label class="check"><input type="checkbox" name="system.anj" {{#if s.anj}}checked{{/if}}> ANJ</label></section>{{/if}}
+<section class="notas"><h2>Notas</h2><prose-mirror name="system.notas" document-uuid="{{actor.uuid}}" value="{{s.notas}}" {{#if editable}}toggled{{else}}disabled{{/if}}>{{{notas}}}</prose-mirror></section>
+</div>
