@@ -5,7 +5,7 @@ import * as N from "./nucleo.mjs";
 import * as J from "./juego.mjs";
 import * as Vista from "./lienzo.mjs";
 import { esAuto } from "./chequeo.mjs";
-import { Barra, Vuelo } from "./vuelo.mjs";
+import { alerta, Barra, Vuelo } from "./vuelo.mjs";
 const T = d => d.actor.system, BVR = "bvr";
 const armasDe = d => d.actor.items.filter(i => i.type === "arma" && i.system.categoria !== "bomba").sort((a, b) => a.sort - b.sort);
 
@@ -52,12 +52,12 @@ export class Cabina extends Barra {
   async _prepareContext() {
     const d = this.ficha, a = d.actor, s = T(d); this.L = blancos(d); if (s.turno.respuesta) this._blanco ??= fromUuidSync(s.turno.respuesta); this._blanco ??= this.L.find(b => b.o === game.user.targets.first()?.document)?.o;
     const o = this.objetivo, b = this.L.find(x => x.o === o), otros = N.fichas(d.parent).filter(x => x.id !== d.id && !N.rival(d, x)), puede = !J.impedimentoActuar(d);
-    return { nombre: d.name, pa: s.paQuedan, pas: Array.from({ length: s.paMax }, (_, i) => i < s.paQuedan), recursos: `Bengalas ${s.bengalas.value}, Chaff ${s.chaff.value}`, bombas: s.bombas.length, L: this.L.map(x => ({ ...x, activo: x.o === o })), b, guia: this.guia(b), acabar: !s.bombas.length && (!b || (b.mejor < 0 && b.probRadar === null)), mas: this.mas, puede, pvp: N.pvp(), radarOn: s.radar.encendido, conRadar: !!s.atributos.ra.valor,
+    return { nombre: d.name, alerta: alerta(d), pa: s.paQuedan, pas: Array.from({ length: s.paMax }, (_, i) => i < s.paQuedan), recursos: `Bengalas ${s.bengalas.value}, Chaff ${s.chaff.value}`, bombas: s.bombas.length, L: this.L.map(x => ({ ...x, activo: x.o === o })), b, guia: this.guia(b), acabar: !s.bombas.length && (!b || (b.mejor < 0 && b.probRadar === null)), mas: this.mas, puede, pvp: N.pvp(), radarOn: s.radar.encendido, conRadar: !!s.atributos.ra.valor,
       concentracion: !!N.talento(a, "concentracion"), predestinado: !!N.talento(a, "predestinado"), radios: otros.filter(x => esAuto(x.actor) && T(x).bando === s.bando).map(x => ({ id: x.id, nombre: x.name })), enlaces: b?.fijado ? otros.filter(x => x.actor.type === "caza" && T(x).bando === s.bando && !T(x).radar.objetivos.includes(o.uuid) && T(x).radar.objetivos.length < T(x).maxFijados).map(x => ({ id: x.id, nombre: x.name })) : [] };
   }
   async _onRender(c, o) {
     await super._onRender(c, o); if (!this.vigente()) return;
-    const z = this.element.querySelector(".parte p"); for (const e of this.element.querySelectorAll("[data-arma]")) { const a = c.b.armas.find(x => x.id === e.dataset.arma), on = () => { z.innerHTML = this.detalle(a, c.b); }, off = () => { z.innerHTML = c.guia; }; e.addEventListener("pointerenter", on); e.addEventListener("pointerleave", off); e.addEventListener("focusin", on); e.addEventListener("focusout", off); }
+    const z = this.element.querySelector(".parte p"); for (const e of this.element.querySelectorAll("[data-arma]")) { const a = c.b.armas.find(x => x.id === e.dataset.arma), on = () => { z.innerHTML = this.detalle(a, c.b); Vista.cono(this.ficha, J.alcanceDe(a.item)); }, off = () => { z.innerHTML = c.guia; Vista.cono(this.ficha); }; e.addEventListener("pointerenter", on); e.addEventListener("pointerleave", off); e.addEventListener("focusin", on); e.addEventListener("focusout", off); }
     this.element.querySelector(".blancos [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     this.encuadrar(c.b ? [N.pieza(c.b.o)] : []);
     Vista.abrirBlancos(this.ficha, c.L.map(x => ({ o: x.o, tono: x.tono, elegido: x.activo, texto: x.mejor >= 0 ? `${x.mejor} %` : x.fijado ? "Fijado" : x.probRadar !== null ? `Radar ${x.probRadar} %` : `${x.cm} cm` })), t => this.elegir(t));

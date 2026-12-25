@@ -103,6 +103,8 @@ export function modDisparo({ g, blanco, tirador = {}, larga = false, escena = {}
     ...(escena.noche && c === "v" ? [{ t: "Operación Nocturna", v: escena.noche }] : []), ...si(escena.av, "Tormenta Solar", escena.av) ];
 }
 export const categoria = a => a.tipo === "canon" ? "canon" : a.tipo === "pod" ? "pod" : a.a === "P" ? "bomba" : a.a === "M" || a.a === "L" ? "bvr" : a.tipo === "aa" ? "aasm" : "agsm";
+/** Media de fn(total) al tirar n dados de 6 */
+export function mediaDados(n, fn) { let D = [1]; for (let i = 0; i < n; i++) { const E = Array(D.length + 6).fill(0); D.forEach((p, t) => { for (let c = 1; c <= 6; c++) E[t + c] += p / 6; }); D = E; } return D.reduce((s, p, t) => s + (p ? p * fn(t) : 0), 0); }
 export const contramedida = g => g === "IR" ? "bengalas" : g === "A" || g === "SA" ? "chaff" : null;
 /** Restricciones de la Tabla 4 y p. 26-27. Devuelve el motivo que impide disparar, o "". */
 export function impedimento({ arma, tirador, blanco, d, dentro, fijado, alcance, misilRecta, conoLibre = false }) {

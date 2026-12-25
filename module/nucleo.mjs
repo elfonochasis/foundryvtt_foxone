@@ -27,7 +27,8 @@ export async function escribir(doc, datos, op) { return doc.isOwner ? doc.update
 
 /* --- Decisiones del rival: se preguntan al propietario conectado del Activo --- */
 export const responsable = actor => { if (!actor) return game.user; const act = game.users.filter(u => u.active); return act.find(u => !u.isGM && u.character?.id === actor?.id) ?? act.find(u => !u.isGM && actor?.testUserPermission(u, "OWNER")) ?? game.users.activeGM ?? game.user; };
-async function preguntar({ titulo, html, icono: ic = "fa-solid fa-jet-fighter", opciones }) {
+async function preguntar({ titulo, html, icono: ic = "fa-solid fa-jet-fighter", opciones, fx: e }) {
+  if (e) Hooks.callAll(`${ID}.fx`, e);
   return foundry.applications.api.DialogV2.wait({ window: { title: titulo, icon: ic }, classes: ["fox-one", "fox-dialogo"], content: html, rejectClose: false, modal: false,
     buttons: opciones.map((o, i) => ({ action: o.id, label: o.nombre, icon: o.icono, default: i === 0, callback: (ev, b) => ({ id: o.id, ...Object.fromEntries(new FormData(b.form)) }) })) });
 }
@@ -38,7 +39,8 @@ export async function pedir(actor, { bot = null, ...datos }) {
   if (esBot(actor)) return bot;
   const u = responsable(actor);
   if (u.id === game.user.id) return preguntar(datos);
-  try { return await u.query(`${ID}.preguntar`, datos, { timeout: 90000 }); } catch { ui.notifications.info(`${u.name} no ha respondido; se continúa sin su decisión.`); return null; }
+  const espera = ui.notifications.info(`Esperando la decisión de ${u.name}…`, { permanent: true });
+  try { return await u.query(`${ID}.preguntar`, datos, { timeout: 90000 }); } catch { ui.notifications.info(`${u.name} no ha respondido; se continúa sin su decisión.`); return null; } finally { ui.notifications.remove(espera); }
 }
 export function registrarConsultas() {
   CONFIG.queries[`${ID}.op`] = ({ op, args }) => { if (!game.user.isGM || !OPS[op]) throw new Error("Operación no permitida"); return OPS[op](args); };
@@ -68,6 +70,8 @@ export const enJuego = d => !!d?.actor && ["caza", "activo"].includes(d.actor.ty
 export const fichas = escena => escena.tokens.filter(enJuego);
 export const rival = (a, b) => a.actor.system.bando !== b.actor.system.bando && (b.actor.system.bando !== "gris" || ["zona", "globo"].includes(b.actor.system.cat));
 export const enemigos = d => fichas(d.parent).filter(o => o.id !== d.id && rival(d, o));
+/** Quién le tiene en el radar y qué misiles le persiguen */
+export const amenazas = d => ({ radar: enemigos(d).filter(o => o.actor.system.radar?.objetivos.includes(d.uuid)), misiles: misiles(d.parent).filter(m => misilDe(m).objetivo === d.uuid) });
 export const misiles = escena => escena.tokens.filter(d => misilDe(d));
 export const condiciones = escena => escena?.getFlag(ID, "condiciones") ?? {};
 export const ficha = actor => actor?.token ?? actor?.getActiveTokens?.(true, true)[0] ?? null;

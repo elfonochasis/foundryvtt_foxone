@@ -29,6 +29,13 @@ Mayús+C muestra el Cono de Ataque de la ficha seleccionada. Las armas se pueden
 
 Con jugadores conectados hace falta un Director activo: aplica los cambios sobre fichas ajenas (daño, misiles). Las decisiones del rival (Contramedidas, talentos) se piden por consulta entre usuarios, así que los jugadores necesitan el permiso de Foundry para consultar a otros usuarios.
 
+## Qué se ve en el mapa
+
+- **Misiles en vuelo:** una línea roja une cada misil con su blanco. En PvE, el abanico marca en rojo las plantillas en las que un misil puede alcanzarte; las demás lo esquivan.
+- **Radar:** al pasar el ratón por una ficha, en verde a quién tiene fijado y en ámbar quién la tiene fijada a ella. La barra también avisa.
+- **Contramedidas:** el diálogo muestra la probabilidad de que te alcancen según cuántas uses. Es la media de la tirada, no una garantía.
+- **Resultados:** aparecen sobre la ficha además de en el chat. Los efectos y los textos se apagan en los ajustes («Efectos de combate»).
+
 ## Enemigos automáticos y bots
 
 **PvE.** En el Panel de Misión, el selector «ANJ» decide cómo se activan los Activos No Jugadores: «A mano» (con el botón «Activar ANJ», como hasta ahora), «Solo movimiento» o «Movimiento y cabina». En los modos automáticos se sigue la secuencia del Reglamento (p. 44): cuando un jugador termina su activación actúa el ANJ enemigo más cercano y, si lo hay, un ANJ aliado. Cuando ya no quedan jugadores por activar, actúan los demás.

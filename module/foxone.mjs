@@ -49,6 +49,8 @@ Hooks.on("targetToken", u => { if (u.id === game.user.id) refrescar(); });
 Hooks.once("ready", () => Promise.all([600, 700].map(p => document.fonts.load(`${p} 20px "Barlow Semi Condensed"`))));            // el lienzo no espera a las fuentes del CSS
 Hooks.on("canvasReady", () => { Vista.preparar(); refrescar(); });
 Hooks.on("canvasTearDown", () => Barra.cerrar());
+Hooks.on(`${ID}.fx`, e => Vista.efecto(e));
+Hooks.on("hoverToken", (t, dentro) => Vista.relaciones(dentro ? t.document : null));
 Hooks.on("createChatMessage", m => { const e = m.getFlag(ID, "fx"); if (e) Vista.efecto(e); });
 Hooks.on("updateToken", (d, ch, o) => { for (const t of o.foxTrazos ?? []) Vista.trazo(d.parent, t.ejes, t.color); if (d === Barra.ficha && !Barra.unica._o) Barra.unica.render(); });
 /* La barra sigue a la selección: aparece con tu caza listo para actuar y se va al soltarlo */

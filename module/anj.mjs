@@ -74,8 +74,7 @@ function valorar(d, p, vn, alt, E) {
 }
 async function moverBot(d) {
   const s = T(d), a = d.actor, p0 = N.pieza(d), op = J.opcionesNavegacion(a), viento = N.condiciones(d.parent).viento ?? 0, E = N.enemigos(d).filter(o => T(o).cat !== "zona" || canon(d)), L = [];
-  const seguidores = N.misiles(d.parent).filter(m => N.misilDe(m).objetivo === d.uuid && !N.misilDe(m).movido).map(m => G.todas("misil").map(x => G.eje(N.pieza(m), x.tpl, x.lado)));
-  const riesgo = ejes => seguidores.some(M => M.some(e => G.fraccionImpacto(e, ejes))) ? 1.2 : 0;
+  const impacto = J.misilesContra(d), riesgo = ejes => impacto(ejes) ? 1.2 : 0;
   const suelo = a.items.some(i => i.type === "arma" && i.system.categoria === "bomba" && i.system.quedan > 0) ? E.filter(o => T(o).alt === 0) : [], bombas = ejes => suelo.some(o => ejes.flat().some(q => G.dPoligonos(G.esquinas(N.pieza(o)), [q, q, q]) <= 5)) ? 0.7 : 0;
   for (const vn of op.vn) for (const alt of op.alt) for (const { tpl, lado } of G.todas(vn)) {
     const posc = op.posc(vn); if ((posc && s.fuel.value < 2) || (["naranja", "rojo"].includes(tpl.color) && J.girosProhibidos(a))) continue;

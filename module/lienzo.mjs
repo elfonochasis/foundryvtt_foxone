@@ -58,8 +58,8 @@ export function abrirAbanico(d, L, { alSenalar, alElegir }) {
     const c = abanico.addChild(new PIXI.Container()), E = G.eje(p, o.tpl, o.lado), fin = G.poses(p, o.tpl, o.lado)[2], g = c.addChild(new PIXI.Graphics()), Q = E.flat(), P = G.esquinas(fin);
     for (const [w, col, a] of [[5, 0x0b0f12, 0.7], [2.6, COLOR[o.tpl.color], 1]]) { g.lineStyle({ width: w * f, color: col, alpha: a, cap: "round", join: "round" }); g.moveTo(Q[0].x * f, Q[0].y * f); for (const q of Q.slice(1)) g.lineTo(q.x * f, q.y * f); }
     fantasma(c, d, fin, o.tpl.color, 0.6);
-    if (o.prob !== null) {
-      const [x, y] = G.vec(fin.h); rotulo(c, `${o.prob} %`, (fin.x + x * 25) * f, (fin.y + y * 25) * f);
+    if (o.prob !== null || o.misil) {
+      const [x, y] = G.vec(fin.h); rotulo(c, [o.prob !== null && `${o.prob} %`, o.misil && "misil"].filter(Boolean).join(", "), (fin.x + x * 25) * f, (fin.y + y * 25) * f, o.misil ? 0xff7a6b : 0xffffff);
     }
     // Junto al morro todas se solapan: solo responden el último tramo y la silueta final
     c.eventMode = "static"; c.cursor = "pointer"; c.hitArea = { contains: (x, y) => { const q = { x: x / f, y: y / f }; return G.dentro(q, P) || G.dLinea(q, E[2]) <= 6; } };
@@ -120,6 +120,8 @@ const EFECTOS = {
     const f = k(), col = ok ? 0x5dff4f : 0xff5a4a; animar(1400, (g, t) => { const u = Math.min(1, t / 0.45), m = (ok ? 15 : 24) + 40 * (1 - u) ** 2, e = t > 0.7 ? (1 - t) / 0.3 : 1, z = m * 0.45; g.lineStyle(1.4 * f, col, e); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo((a.x + i * (m - z)) * f, (a.y + j * m) * f); g.lineTo((a.x + i * m) * f, (a.y + j * m) * f); g.lineTo((a.x + i * m) * f, (a.y + j * (m - z)) * f); } if (ok && t > 0.45) g.drawCircle(a.x * f, a.y * f, 4 * f); });
   },
   linea(de, a, col) { const f = k(); animar(1200, (g, t) => { const D = G.dist(de, a), n = Math.max(2, Math.round(D / 9)); for (const [w, c] of [[3.4, 0x0b0f12], [1.8, col]]) for (let i = 0; i < n; i++) { g.lineStyle(w * f, c, 1 - t); const u = (i + (t * 3) % 1) / n, v = Math.min(1, u + 0.5 / n); g.moveTo((de.x + (a.x - de.x) * u) * f, (de.y + (a.y - de.y) * u) * f); g.lineTo((de.x + (a.x - de.x) * v) * f, (de.y + (a.y - de.y) * v) * f); } }); },
+  amenaza(de, a) { for (const e of [0, 1100, 2200]) setTimeout(() => { if (!capa.destroyed) this.linea(de, a, 0xff5a4a); }, e); },
+  texto() {},
   enlace(de, a) { this.linea(de, a, 0x6fd3ff); },
   haz(de, a, { ok }) { this.linea(de, a, ok ? 0xc77dff : 0x8a7a94); },
   onda(de, a, { mm }) { const f = k(); animar(1500, (g, t) => { for (const e of [0, 0.25]) { const u = Math.max(0, t - e) / (1 - e); g.lineStyle(2 * f, 0xc77dff, 1 - u); g.beginFill(0xb05cff, 0.12 * (1 - u)); g.drawCircle(de.x * f, de.y * f, (10 + mm * u) * f); g.endFill(); } }); },
@@ -132,8 +134,20 @@ const EFECTOS = {
     animar(2600, (g, t) => { for (const h of H) { const u = (t - h.t0) / (1 - h.t0); if (u <= 0) continue; g.beginFill(0x1c1f21, 0.6 * (1 - u)); g.drawCircle((de.x + h.x * u) * f, (de.y + h.y * u) * f, h.z * (0.5 + u) * f); g.endFill(); } });
   }
 };
-export function efecto({ tipo, escena, de, a, ...x }) {
-  if (!capa || capa.destroyed || canvas.scene?.id !== escena || !N.ajuste("efectos") || matchMedia("(prefers-reduced-motion: reduce)").matches || !Object.hasOwn(EFECTOS, tipo)) return; EFECTOS[tipo](de, a, x);
+export function efecto({ tipo, escena, de, a, texto, ...x }) {
+  if (!capa || capa.destroyed || canvas.scene?.id !== escena || !N.ajuste("efectos")) return;
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches, p = a ?? de, f = k();
+  if (!quieto && Object.hasOwn(EFECTOS, tipo)) EFECTOS[tipo](de, a, x);
+  if (texto) setTimeout(() => canvas.scene?.id === escena && canvas.interface.createScrollingText({ x: p.x * f, y: (p.y - G.BASE / 2) * f }, texto, { duration: 1800, distance: quieto ? 0 : 60, anchor: CONST.TEXT_ANCHOR_POINTS.TOP, fontFamily: "Barlow Semi Condensed", fontWeight: "700", fontSize: 40 * canvas.grid.size / 100, fill: 0xffffff, stroke: 0x0b0f12, strokeThickness: 6 }), !quieto && ["misil", "canon"].includes(tipo) ? 850 : 0);
+}
+/* --- Relaciones: quién fija a quién (al pasar el ratón) y a quién persigue cada misil (siempre) --- */
+function guiones(g, a, b, col) { const f = k(), D = G.dist(a, b), n = Math.max(1, Math.round(D / 8)); for (const [w, c, e] of [[3, 0x0b0f12, 0.6], [1.5, col, 1]]) { g.lineStyle(w * f, c, e); for (let i = 0; i < n; i++) { const q = v => [(a.x + (b.x - a.x) * v) * f, (a.y + (b.y - a.y) * v) * f]; g.moveTo(...q(i / n)); g.lineTo(...q((i + 0.5) / n)); } } }
+let relacion = null;
+export function relaciones(d) {
+  if (relacion && !relacion.destroyed) relacion.destroy(); relacion = null; if (!N.enJuego(d) || !activa(d.parent)) return;
+  const p = N.pieza(d); relacion = capa.addChild(new PIXI.Graphics());
+  for (const u of d.actor.system.radar?.objetivos ?? []) { const o = d.parent.tokens.find(t => t.uuid === u); if (N.enJuego(o)) guiones(relacion, p, N.pieza(o), 0x5dff4f); }
+  for (const o of N.amenazas(d).radar) guiones(relacion, N.pieza(o), p, 0xffc53d);
 }
 
 /* --- Distintivos de la ficha: VN y Alt, activación y estados (equivalen a los Marcadores de cartón) --- */
@@ -153,10 +167,11 @@ export async function distintivos(token) {
     g.beginFill(n === "movido" || n === "actuado" ? (s.bando === "rojo" ? 0x7c1414 : 0x1d3a86) : 0x15191c, 1).lineStyle(1.5 * u, 0xffffff, 1).drawCircle(w + 4 * u, z / 2 + i * (z + 3 * u), z / 2).endFill(); sp.width = sp.height = z * 0.7; sp.anchor.set(0.5); sp.position.set(w + 4 * u, z / 2 + i * (z + 3 * u));
   }
 }
-/** Marcadores de Bombardeo pendientes */
+/** Marcadores de Bombardeo pendientes y rumbo de los misiles en vuelo */
 let bombas = null;
 export function marcadores() {
   if (!capa || capa.destroyed) return; bombas?.destroy({ children: true }); bombas = capa.addChild(new PIXI.Container());
+  for (const m of N.misiles(canvas.scene)) { const o = canvas.scene.tokens.find(t => t.uuid === N.misilDe(m).objetivo); if (N.enJuego(o)) guiones(bombas.addChild(new PIXI.Graphics()), N.pieza(m), N.pieza(o), 0xff5a4a); }
   for (const d of canvas.scene.tokens) for (const b of d.actor?.system.bombas ?? []) { const g = bombas.addChild(new PIXI.Graphics()), f = k(); g.lineStyle(2, 0xffffff, 1); g.beginFill(d.actor.system.bando === "rojo" ? 0x7c1414 : 0x1d3a86, 0.95); g.drawCircle(b.x * f, b.y * f, 5 * f); g.endFill(); g.moveTo((b.x - 3) * f, b.y * f); g.lineTo((b.x + 3) * f, b.y * f); g.moveTo(b.x * f, (b.y - 3) * f); g.lineTo(b.x * f, (b.y + 3) * f); }
 }
 /** Espera un clic en el lienzo y devuelve el punto en píxeles de escena */

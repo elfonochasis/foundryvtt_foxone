@@ -186,3 +186,7 @@
 .fox-one .barra .arma.radar { border-color: #ffc53d; } .fox-one .barra .arma.radar strong { color: #ffc53d; } .fox-one .barra .arma:disabled { border-color: #2c6124; background: none; color: #b9dcb3; }
 @media (hover: hover) { .fox-one .barra .arma:not(:disabled):hover { background: #1f5217; } .fox-one .barra .blanco:not([aria-pressed=true]):hover { background: rgb(255 255 255 / .08); } }
 .fox-one .consola .boton.toca { background: var(--filete-t); border-color: var(--filete-t); color: #fff; }
+.fox-one .barra .alerta.larga { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .fox-one .barra header > :is(.tenue, .pas) { flex: none; }
+.fox-one.fox-dialogo .form-footer { flex-wrap: wrap; } .fox-one.fox-dialogo .form-footer button { flex: 1 1 130px; font-variant-numeric: tabular-nums; }
+.fox-one .barra .arma { min-height: 78px; }                                    /* cabe el motivo más largo: la barra no salta al cambiar de blanco */
+@media (prefers-reduced-motion: no-preference) { .fox-one .barra :is(.arma, .ejecutar, .tecla, .blanco, .giro):not(:disabled):active { scale: .97; } }

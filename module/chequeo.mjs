@@ -34,7 +34,7 @@ export function pronostico(actor, ks, pen = [], bono = 0, mas = [], opt = {}) {
  * @returns {Promise<null|{exito, fallos, critico, natural}>} null si el jugador cancela.
  * repetir: [{ nombre, si: () => bool, pagar: async () => {} }]; sinPasivo: el Cañón sin blanco fijado no aplica el Bonificador Pasivo.
  */
-export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [], especial = false, repetir = [], auto = esAuto(actor) || N.esBot(actor), sinPasivo = false, dinamismo = false, extra = "", fx = null }) {
+export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [], especial = false, repetir = [], auto = esAuto(actor) || N.esBot(actor), sinPasivo = false, dinamismo = false, extra = "", fx = null, obligado = false }) {
   const g = generales(actor, ks, { especial }); pen = [...pen, ...g.pen]; mas = [...mas, ...g.mas];
   const at = atributos(actor, ks, suma(bono)).map(a => sinPasivo ? { ...a, pasivo: 0 } : a);
   let doble = [], din = null;
@@ -51,10 +51,10 @@ export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [
       ${din ? `<label class="opcion"><input type="checkbox" name="dinamismo"> <span><b>Dinamismo</b> Reduce los Penalizadores a 0.</span></label>` : ""}
       <div class="ajustes"><label>Penalizador situacional <input type="number" name="ajPen" value="0" step="1"></label><label>Bonificador Pasivo situacional <input type="number" name="ajPas" value="0" step="1"></label></div></div>`;
     const leer = form => Object.fromEntries(new FormData(form));
-    const r = await foundry.applications.api.DialogV2.wait({ window: { title: `${titulo}: ${actor.name}`, icon: "fa-solid fa-gauge-high" }, classes: ["fox-one", "fox-dialogo"], content: html, rejectClose: false,
+    let r = await foundry.applications.api.DialogV2.wait({ window: { title: `${titulo}: ${actor.name}`, icon: "fa-solid fa-gauge-high" }, classes: ["fox-one", "fox-dialogo"], content: html, rejectClose: false,
       render: (ev, dlg) => { const raiz = dlg.element, form = raiz.querySelector("form") ?? raiz, pinta = () => { const q = calc(leer(form)); raiz.querySelector(".prob").textContent = `${probabilidad({ atributos: q.at, pen: q.pen, pasivo: q.pasivo })} %`; }; form.addEventListener("input", pinta); pinta(); },
-      buttons: [{ action: "tirar", label: "Tirar 1d20", icon: "fa-solid fa-dice-d20", default: true, callback: (ev, b) => leer(b.form) }, { action: "cancelar", label: "Cancelar", icon: "fa-solid fa-xmark", callback: () => null }] });
-    if (!r || r === "cancelar") return null;
+      buttons: [{ action: "tirar", label: "Tirar 1d20", icon: "fa-solid fa-dice-d20", default: true, callback: (ev, b) => leer(b.form) }, ...(obligado ? [] : [{ action: "cancelar", label: "Cancelar", icon: "fa-solid fa-xmark", callback: () => null }])] });
+    if (!r || r === "cancelar") { if (!obligado) return null; r = {}; }          // obligado: la acción ya está en marcha; cerrar tira sin opciones
     const q = calc(r); doble = q.ds;
     if (+r.ajPen) pen.push({ t: "Situacional", v: +r.ajPen }); if (+r.ajPas) mas.push({ t: "Situacional", v: +r.ajPas });
     if (r.dinamismo) { pen = []; at.forEach(a => a.extra = 0); await din.update({ "system.talentoUsado": true }); }

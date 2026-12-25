@@ -39,3 +39,4 @@ test("PvE: jugador, ANJ enemigo, ANJ aliado (p. 44)", () => {
   const hechos = { jugador: 0, enemigo: 0, aliado: 0 }, quedan = { jugador: 2, enemigo: 4, aliado: 1 }; let s = "", b;
   while ((b = R.turnoPvE({ hechos, quedan }))) { s += b[0]; hechos[b]++; quedan[b]--; } assert.equal(s, "jeajeee");
 });
+test("mediaDados: media exacta sobre la distribución", () => { assert.equal(R.mediaDados(0, t => t + 50), 50); assert.ok(Math.abs(R.mediaDados(2, t => t) - 7) < 1e-9); assert.ok(Math.abs(R.mediaDados(1, t => t > 3 ? 100 : 0) - 50) < 1e-9); });
