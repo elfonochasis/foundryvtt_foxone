@@ -10,6 +10,10 @@ import * as C from "./campania.mjs";
 import { volar, Vuelo } from "./vuelo.mjs";
 import * as Auto from "./autopiloto.mjs";
 import { Panel, panel } from "./panel.mjs";
+import { registrarSoporte } from "./soporte.mjs";
+
+registrarSoporte({ id: "fox-one", tipo: "system", titulo: "Fox One: Air Combat Wargame", repo: "https://github.com/elfonochasis/foundryvtt_foxone" });
+
 const { ID } = N;
 
 Hooks.once("init", () => {

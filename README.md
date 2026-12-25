@@ -1,4 +1,10 @@
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/B0B83H7BQ)
+
 # Fox One: Air Combat Wargame para Foundry VTT
+
+[![Última versión](https://img.shields.io/github/v/release/elfonochasis/foundryvtt_foxone?label=versi%C3%B3n)](https://github.com/elfonochasis/foundryvtt_foxone/releases/latest)
+![Foundry v13–v14](https://img.shields.io/badge/Foundry-v13%20%E2%80%93%20v14-orange)
+[![Descargas](https://img.shields.io/github/downloads/elfonochasis/foundryvtt_foxone/total?label=descargas)](https://github.com/elfonochasis/foundryvtt_foxone/releases)
 
 Sistema no oficial para jugar a **Fox One: Air Combat Wargame** (Last Bullet Games) en Foundry VTT 14, compatible con la 13. Cubre PvE, PvP (Alpha 1.2) y Campaña.
 
@@ -51,6 +57,14 @@ El contenido sale del Reglamento y del Manual PvP. Donde el texto deja dudas se 
 - El C-130 «Killer Whale» usa el perfil del AC-130 (Tabla 23), el único Hércules con estadísticas.
 - Las posiciones de despliegue se leyeron sobre los mapas impresos: son aproximadas.
 - Painak Plateau y Santa Rosa DC usan el mapa impreso de su Misión, con sus marcas. Todos los mapas se incluyen a 2000 px; para más calidad sustituye el fondo de la escena por tu copia de los tapetes oficiales (100 x 100 cm con su borde negro).
+
+## Soporte y otros sistemas
+
+Dentro de Foundry, en **Configurar ajustes → Fox One: Air Combat Wargame → Soporte y otros sistemas** o con los botones de la sección **Soporte y comunidad** de la pestaña de ajustes, tienes:
+
+- **Informar de un error:** abre una [incidencia en GitHub](https://github.com/elfonochasis/foundryvtt_foxone/issues) o un correo a [elfonochasis@gmail.com](mailto:elfonochasis@gmail.com) con el diagnóstico ya rellenado (versiones, módulos activos y últimos errores de la consola). También puedes copiarlo para pegarlo donde quieras.
+- **Más sistemas y módulos:** el catálogo del [recopilatorio](https://github.com/elfonochasis/recopilatorio_foundryvtt), con lo que ya usas marcado, aviso cuando hay una versión nueva y el manifiesto de cada uno listo para copiar.
+- **Apoyar el proyecto** en [Ko-fi](https://ko-fi.com/elfonochasis): todo esto se hace en ratos libres y es gratis.
 
 ## Desarrollo
 
