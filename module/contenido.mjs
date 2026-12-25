@@ -100,9 +100,12 @@ export const ACTIVOS = {
 
 /* Capítulo 4. m: marco del mapa impreso [x0,y0,x1,y1]; las posiciones se leyeron sobre el mapa y se convierten a fracción de mesa.
    u: [tipo, x, y, dificultad mínima | "=X" solo esa dificultad]; "caza" es el modelo de la Oposición Aérea. ref: refuerzos por ronda ("*" = Posicionamiento Aleatorio). */
+/** Datos de una escena a escala: 5 px = 1 mm, 1 casilla = 20 mm. ancho y alto: medida real de la imagen, en mm. mesa: zona jugable, en mm desde la esquina de la imagen */
+export const datosEscena = ({ nombre, src, ancho = 1000, alto = 1000, mesa = { x: 50, y: 50, lado: 900 }, ...flags }) => ({ name: nombre, navigation: true, width: Math.round(ancho * 5), height: Math.round(alto * 5), padding: 0, backgroundColor: "#000000", background: { src },
+  grid: { type: 0, size: 100, distance: 2, units: "cm", alpha: 0 }, tokenVision: false, fog: { exploration: false }, environment: { globalLight: { enabled: true } }, initial: { x: Math.round(ancho * 2.5), y: Math.round(alto * 2.5), scale: 0.18 }, flags: { "fox-one": { ...flags, mesa } } });
 export const AREAS = { sariff: "Sariff Desert", andromeda: "Sea of Andromeda", prickpoint: "Prickpoint Facility", painak: "Painak Plateau", santarosa: "Santa Rosa DC" };
 export const MISIONES = {
-  burning: { nombre: "Operación Burning Sky", libre: true, area: "sariff", lema: "Derriba a todas las aeronaves enemigas", bordes: ["N","O","E"], globos: false, m: [65,132,397,455],
+  burning: { nombre: "Operación Burning Sky", giro: 90, libre: true, area: "sariff", lema: "Derriba a todas las aeronaves enemigas", bordes: ["N","O","E"], globos: false, m: [65,132,397,455],
     azul: [[155,445],[205,445],[256,445],[306,445]],
     u: [["ah64",181,250,"C"],["ah64",289,250,"C"],["ah64",230,328,"A"],["caza",72,143,"C"],["caza",390,143,"C"],["caza",82,150,"B"],["caza",380,150,"B"],["caza",230,140,"=S"]],
     ref: { 3: { C: ["ah64"], B: ["ah64","ah64"], A: ["caza"], S: ["ah64","caza"] }, 5: { C: ["caza"], B: ["caza","caza"], A: ["ah64","caza"], S: ["ah64","caza","caza"] } } },
@@ -110,7 +113,7 @@ export const MISIONES = {
     azul: [[45,421],[57,420],[43,433],[55,433]], aliados: [["fragata",114,215],["fragata",239,371]],
     u: [["fragata",188,143,"C"],["fragata",343,278,"C"],["fragata",261,122,"A"],["fragata",354,226,"A"],["lancha",218,186,"C"],["lancha",292,254,"C"],["destructor",292,186,"B"],["caza",386,103,"C"],["caza",42,103,"=S"],["caza",384,432,"=S"]],
     ref: { 2: { C: ["caza","caza"], B: ["caza","caza"], A: ["caza","caza"], S: ["caza","caza"] }, 5: { C: ["caza"], B: ["ah64","ah64"], A: ["ah64","caza"], S: ["ah64","ah64"] } } },
-  earthquake: { nombre: "Operación Earthquake", libre: true, area: "prickpoint", lema: "Acaba con la base estratégica del enemigo", bordes: ["N","O","E"], globos: true, datos: "Amenaza antiaérea. Terreno accidentado.", m: [613,96,970,440],
+  earthquake: { nombre: "Operación Earthquake", giro: 90, libre: true, area: "prickpoint", lema: "Acaba con la base estratégica del enemigo", bordes: ["N","O","E"], globos: true, datos: "Amenaza antiaérea. Terreno accidentado.", m: [613,96,970,440],
     azul: [[723,428],[732,420],[851,420],[860,428]],
     u: [["uav",765,267,"C"],["uav",816,267,"C"],["instalacion",722,194,"C"],["instalacion",878,194,"C"],["aaa",791,254,"C"],["tanqueL",691,278,"B"],["tanqueL",890,278,"B"],["sam2",791,186,"A"],["caza",619,103,"C"],["caza",964,103,"C"],["caza",785,103,"A"],["caza",797,103,"=S"]],
     ref: { 3: { C: ["caza"], B: ["caza","caza"], A: ["caza","uav"], S: ["caza","caza"] }, 5: { C: ["uav","uav"], B: ["caza","uav"], A: ["caza","caza"], S: ["uav","uav","uav"] } } },
@@ -124,13 +127,13 @@ export const MISIONES = {
   watchdog: { nombre: "Operación Watchdog", area: "santarosa", dif: "C", fecha: "2-May-39 2340", vuelo: "3 Plantillas de Nubes", nubes: 3, turb: 0, noche: 2, recompensa: 25000, bordes: ["N","O","E"], lema: "Destruye los contenedores con patógenos",
     objetivo: "Destruir todos los Globos enemigos antes de que su Alt se reduzca a 0.", reglas: "Globo Vírico: Estructura 1 y descenso de Globo de Recompensa. Aparecen a Alt 3.", enemigos: "Tornado: Atacar. Globo: Descenso.", m: [613,196,969,539],
     azul: [[947,505],[960,512],[938,517],[950,526]], u: [["tornado",707,272],["tornado",896,213],["tornado",629,470],["globo",809,321],["globo",738,424]], ref: { 2: ["globo*"], 4: ["globo*","globo*","tornado"], 6: ["globo*","tornado"] } },
-  pathfinder: { nombre: "Operación Pathfinder", area: "sariff", dif: "B", fecha: "4-May-39 1515", vuelo: "2 Plantillas de Nubes", nubes: 2, turb: 0, recompensa: 32000, bordes: ["N","O","E"], lema: "Defiende el convoy con ayuda humanitaria",
+  pathfinder: { nombre: "Operación Pathfinder", giro: 90, area: "sariff", dif: "B", fecha: "4-May-39 1515", vuelo: "2 Plantillas de Nubes", nubes: 2, turb: 0, recompensa: 32000, bordes: ["N","O","E"], lema: "Defiende el convoy con ayuda humanitaria",
     objetivo: "Asegurar la llegada al punto Alpha de al menos 3 unidades del convoy.", reglas: "Tormentas de Arena: al inicio de cada Ronda tira 1d6. 1-3 Tranquilo: nada. 4-5 Leve: Cobertura para todos los ANJs en tierra. 6 Violenta: sin disparos en tierra a Larga Distancia.", enemigos: "J-10 y Tanque Ligero: Atacar. Blindados aliados: Desplazarse al punto Alpha (órdenes a ANJ disponibles).", puntos: [["Alpha",1533,325]], m: [1216,194,1571,538],
     azul: [[1549,511],[1562,517],[1543,520],[1549,532]], aliados: [["blindado",1433,468],["blindado",1440,458],["blindado",1447,448],["blindado",1454,438]],
-    u: [["j10",1236,211],["j10",1246,209],["j10",1556,212],["tanqueL",1546,255],["tanqueL",1455,269],["tanqueL",1403,302],["tanqueL",1353,362]], ref: { 3: ["tanqueL*","tanqueL*"], 5: ["j10","j10"] } },
+    u: [["j10",1236,211],["j10",1246,209],["j10",1556,212],["tanqueL",1546,255],["tanqueL",1455,259],["tanqueL",1403,302],["tanqueL",1353,362]], ref: { 3: ["tanqueL*","tanqueL*"], 5: ["j10","j10"] } },
   silent: { nombre: "Operación Silent Storm", area: "painak", dif: "B", fecha: "5-May-39 0411", vuelo: "Despejado", nubes: 0, turb: 0, noche: 3, recompensa: 30000, bordes: ["N","O","E"], lema: "Arrasa con las instalaciones de La Soga Gris",
     objetivo: "Destruir todas las Instalaciones antes del final de la Ronda 7, momento en el que la Misión finaliza.", reglas: "El Penalizador por Operación Nocturna (Guiado Visual) es de 3.", enemigos: "Todos: Atacar.", m: [24,201,380,543],
-    azul: [[84,528],[92,520],[298,520],[306,528]], u: [["f16",49,264],["f16",355,264],["instalacion",107,295],["instalacion",307,295],["instalacion",200,476],["sam",91,321],["sam",318,321],["sam",200,502],["aaa",123,321],["aaa",290,321],["aaa",197,453],["ah64",200,371]], ref: { 3: ["tanqueL*","tanqueL*"], 5: ["f16","f16"] } },
+    azul: [[87,521],[94,532],[308,528],[314,521]], u: [["f16",49,264],["f16",355,264],["instalacion",107,295],["instalacion",307,295],["instalacion",200,476],["sam",91,321],["sam",318,321],["sam",200,502],["aaa",123,321],["aaa",290,321],["aaa",197,453],["ah64",200,371]], ref: { 3: ["tanqueL*","tanqueL*"], 5: ["f16","f16"] } },
   neighbor: { nombre: "Operación Good Neighbor", area: "santarosa", dif: "A", fecha: "14-May-39 2214", vuelo: "2 Plantillas de Nubes", nubes: 2, turb: 0, noche: 2, radar: 2, recompensa: 68000, bordes: ["N","E"], lema: "Asegura la extracción de los VIP",
     objetivo: "Conseguir que los 2 Blindados lleguen al encuentro de los Helicópteros Chinook.", reglas: "Ataque Electrónico: 2 puntos de Penalizador a los chequeos de Radar. Un CH-47 en A o B espera el contacto de un Blindado y después se Desplaza al borde más cercano; el Blindado que lo toca se retira.", enemigos: "Todos: Atacar. F/A-18: Oportunista. Aliados: Desplazarse al punto más cercano (A o B).", rasgos: { f18: ["oportunista"] }, puntos: [["A",690,328],["B",858,504]], m: [626,226,962,552],
     azul: [[634,533],[645,533],[634,544],[645,544]], aliados: [["blindado",755,418],["blindado",778,443],["ch47",641,508],["ch47",670,537]],
@@ -138,15 +141,19 @@ export const MISIONES = {
   solar: { nombre: "Operación Solar Shield", area: "andromeda", dif: "A", fecha: "11-May-39 0732", vuelo: "2 Plantillas de Turbulencias", nubes: 0, turb: 2, viento: 2, recompensa: 64000, bordes: ["E"], lema: "Protege a Killer Whale hasta que abandone el área de peligro",
     objetivo: "Asegurar la salida de Killer Whale del Área de Operaciones.", reglas: "Viento Cruzado: Penalizador de 2 a Maniobra. La Misión finaliza si Killer Whale abandona el Área o es Derribado.", enemigos: "UAV: Atacar a Killer Whale. Su-35 (Oportunista): Atacar. C-130: Desplazarse a la esquina inferior derecha.", rasgos: { su35: ["oportunista"] }, blancos: { uav: "ac130" }, m: [1204,243,1548,577],
     azul: [[1211,556],[1223,556],[1211,568],[1223,568]], aliados: [["ac130",1526,265]], u: [["su35",1212,257],["su35",1222,251],["su35",1532,556],["su35",1540,565],["uav",1345,365],["uav",1355,453]], ref: { 3: ["uav","uav","uav","uav"], 5: ["su35","su35","su35"] } },
-  broadsword: { nombre: "Operación Broadsword", area: "prickpoint", dif: "S", fecha: "14-May-39 1246", vuelo: "3 Plantillas de Nubes", nubes: 3, turb: 0, recompensa: 82000, bordes: ["N","S","O","E"], lema: "Defiende las instalaciones a toda costa",
+  broadsword: { nombre: "Operación Broadsword", giro: 180, area: "prickpoint", dif: "S", fecha: "14-May-39 1246", vuelo: "3 Plantillas de Nubes", nubes: 3, turb: 0, recompensa: 82000, bordes: ["N","S","O","E"], lema: "Defiende las instalaciones a toda costa",
     objetivo: "Que al menos 3 Instalaciones aliadas sobrevivan hasta el final de la Ronda 8.", reglas: "Tanques Aerotransportados: al inicio de las Rondas 2 y 3 coloca 2 Tanques Ligeros con Posicionamiento Aleatorio. Descienden como un Globo de Recompensa; al llegar a Alt 0 adoptan el Objetivo Atacar.", enemigos: "Mi-35 y F-35 (Oportunista, Audaz): Atacar a las Instalaciones.", rasgos: { f35: ["oportunista","audaz"] }, blancos: { mi35: "instalacion", f35: "instalacion" }, m: [36,216,381,552],
     azul: [[79,355],[88,352],[333,412],[341,424]], aliados: [["instalacion",208,370],["instalacion",137,390],["instalacion",279,390],["instalacion",208,411]],
     u: [["mi35",47,229],["mi35",370,539],["f35",174,224],["f35",244,224],["f35",174,546],["f35",244,546]], ref: { 2: ["tanqueL*","tanqueL*"], 3: ["tanqueL*","tanqueL*","mi35","mi35","f35"], 5: ["mi35","f35","f35"] }, aeroTanques: true },
-  rivals: { nombre: "Desafío Final: Known Rivals", area: "sariff", dif: "S+", fecha: "2-Jun-39 1325", vuelo: "3 Plantillas de Nubes", nubes: 3, turb: 0, viento: 2, recompensa: 180000, bordes: [], lema: "Acaba con el Escuadrón Black Sun",
+  rivals: { nombre: "Desafío Final: Known Rivals", giro: 90, area: "sariff", dif: "S+", fecha: "2-Jun-39 1325", vuelo: "3 Plantillas de Nubes", nubes: 3, turb: 0, viento: 2, recompensa: 180000, bordes: [], lema: "Acaba con el Escuadrón Black Sun",
     objetivo: "Derribar a todos los Cazas de Black Sun.", reglas: "Viento Cruzado: 2 puntos de Penalizador a cualquier chequeo de Maniobra. Mejoras Defensivas: +1 al Blindaje de todos los cazas enemigos.", enemigos: "Todos: Atacar. Audaz, Huidizo, Oportunista y As.", blindaje: 1,
     rasgos: Object.fromEntries(["f35","su57","f22","j20"].map(k => [k, ["audaz","huidizo","oportunista","as"]])), m: [703,238,1019,547],
     azul: [[848,388],[860,378],[860,398],[872,388]], u: [["f35",711,246],["su57",1008,246],["f22",711,538],["j20",1008,538]], ref: {} }
 };
+/** Posición impresa -> fracción de la mesa. giro: grados, en sentido horario, que hay que girar el mapa impreso para que coincida con el tapete oficial */
+export function enTapete({ m: [x0, y0, x1, y1], giro = 0 }, x, y) { let p = [(x - x0) / (x1 - x0), (y - y0) / (y1 - y0)]; for (let g = 0; g < giro; g += 90) p = [1 - p[1], p[0]]; return p; }
+/** Bordes de entrada de los refuerzos sobre el tapete */
+export const bordesTapete = ({ bordes, giro = 0 }) => bordes.map(b => "NESO"[("NESO".indexOf(b) + giro / 90) % 4]);
 /* Batalla Libre: modelo enemigo por 1d6 y Dificultad */
 export const OPOSICION = {
   C: ["mig29","f4","tornado","av8b","mig23","mig21"], B: ["gripen","f18","su27","f16","j10","mirage"],

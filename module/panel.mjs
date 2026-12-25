@@ -14,7 +14,7 @@ export class Panel extends N.ConScroll(HandlebarsApplicationMixin(ApplicationV2)
       anj: function (e, t) { return this.ocupar(async () => { const d = A.siguiente(canvas.scene, N.fase(), t.dataset.bando); if (!d) return ui.notifications.info("No quedan ANJ por activar en esta fase."); d.object && canvas.animatePan({ ...d.object.center, duration: 250 }); await A.activarTurno(d); }); },
       auto: (e, t) => game.settings.set(N.ID, "anjAuto", t.dataset.modo), bots: () => dialogoBots(),
       ver: (e, t) => { const o = canvas.tokens.get(t.dataset.id); if (!o) return; canvas.animatePan({ ...o.center, duration: 250 }); o.control({ releaseOthers: true }); }, hoja: (e, t) => canvas.scene.tokens.get(t.dataset.id)?.actor?.sheet.render(true),
-      libre: () => dialogoLibre(), desplegar: () => dialogoMision(), refuerzo: () => dialogoFicha(), zona: () => dialogoZona(), condiciones: () => dialogoCondiciones(), pvp: () => dialogoPvP(), aleatorio: async () => { const p = await M.posicionAleatoria(canvas.scene); const k = N.pxmm(canvas.scene); canvas.ping?.({ x: p.x * k, y: p.y * k }); await N.tarjeta({ titulo: "Posicionamiento Aleatorio", sub: `Vertical ${p.caras[0]}, horizontal ${p.caras[1]}` }); },
+      libre: () => dialogoLibre(), desplegar: () => dialogoMision(), mapa: () => dialogoMapa(), refuerzo: () => dialogoFicha(), zona: () => dialogoZona(), condiciones: () => dialogoCondiciones(), pvp: () => dialogoPvP(), aleatorio: async () => { const p = await M.posicionAleatoria(canvas.scene); const k = N.pxmm(canvas.scene); canvas.ping?.({ x: p.x * k, y: p.y * k }); await N.tarjeta({ titulo: "Posicionamiento Aleatorio", sub: `Vertical ${p.caras[0]}, horizontal ${p.caras[1]}` }); },
       iniciativa: async () => { const c = N.combate(); await c?.setFlag(N.ID, "iniciativaImpar", (c.getFlag(N.ID, "iniciativaImpar") ?? "azul") === "azul" ? "rojo" : "azul"); },
       pv: async (e, t) => { const p = { azul: 0, rojo: 0, ...canvas.scene.getFlag(N.ID, "pv") }; p[t.dataset.bando] = Math.max(0, Math.min(30, p[t.dataset.bando] + Number(t.dataset.n))); await canvas.scene.setFlag(N.ID, "pv", p); } } };
   static PARTS = { panel: { template: `systems/${N.ID}/templates/panel.hbs` } };
@@ -28,7 +28,7 @@ export class Panel extends N.ConScroll(HandlebarsApplicationMixin(ApplicationV2)
     else if (t && N.ajuste("anjAuto") !== "no") turno = { jugador: "Turno de un jugador.", enemigo: "Turno de un ANJ enemigo.", aliado: "Turno de un ANJ aliado." }[t.quien];
     if (turno && t?.quien && f === "cabina" && !t.d) turno += " Quien no gaste todos sus PA debe pulsar «Terminar activación».";
     const et = [cond.noche && `Nocturna (${cond.noche})`, cond.viento && "Viento Cruzado", cond.radar && "Interferencia en Radar", cond.av && "Tormenta Solar", cond.extremo && "Clima Extremo", cond.arena && `Tormenta de arena ${cond.arena}`].filter(Boolean).join(", ");
-    return { gm: game.user.isGM, escena: e?.name, combate: !!c, ronda: c?.round, f, movimiento: f === "movimiento", bandos, turno, pvp, modos: Object.entries(Auto.MODOS).map(([modo, nombre]) => ({ modo, nombre, activo: N.ajuste("anjAuto") === modo })), pv: { azul: 0, rojo: 0, ...e?.getFlag(N.ID, "pv") }, mision: MISIONES[cond.mision]?.nombre ?? ESCENARIOS[cond.escenario]?.nombre, condiciones: et,
+    return { gm: game.user.isGM, escena: e?.name, combate: !!c, ronda: c?.round, f, movimiento: f === "movimiento", bandos, turno, medida: e && `Zona de juego: ${Math.round(M.mesa(e).lado) / 10} x ${Math.round(M.mesa(e).lado) / 10} cm`, pvp, modos: Object.entries(Auto.MODOS).map(([modo, nombre]) => ({ modo, nombre, activo: N.ajuste("anjAuto") === modo })), pv: { azul: 0, rojo: 0, ...e?.getFlag(N.ID, "pv") }, mision: MISIONES[cond.mision]?.nombre ?? ESCENARIOS[cond.escenario]?.nombre, condiciones: et,
       misiles: e ? N.misiles(e).map(m => ({ nombre: m.name, id: m.id, img: m.texture.src, blanco: (() => { try { return fromUuidSync(N.misilDe(m).objetivo)?.name; } catch { return ""; } })(), rondas: N.misilDe(m).rondas })) : [], hayAliados: F.some(d => d.actor.system.bando === "azul" && d.actor.system.anj) };
   }
 }
@@ -37,12 +37,25 @@ const pide = (titulo, html, nombre, icono) => N.pedir(null, { titulo, html, opci
 const escuadrones = () => Object.fromEntries([["", "No desplegar"], ...game.actors.filter(a => a.type === "escuadron").map(a => [a.id, a.name])]);
 const DIF = { C: "C", B: "B", A: "A", S: "S" };
 async function dialogoLibre() {
-  const r = await pide("Batalla Libre", `<label class="campo">Dificultad <select name="d">${op(DIF)}</select></label><label class="campo">Operación <select name="o"><option value="">Al azar (1d20)</option>${op(Object.fromEntries(Object.entries(MISIONES).filter(([, m]) => m.libre).map(([k, m]) => [k, m.nombre])))}</select></label><label class="campo">Escuadrón <select name="e">${op(escuadrones())}</select></label><p class="pista">Tira condiciones, coloca Nubes y Turbulencias y despliega a los enemigos en la escena de la Operación.</p>`, "Generar", "fa-solid fa-dice");
+  const r = await pide("Batalla Libre", `<label class="campo">Dificultad <select name="d">${op(DIF)}</select></label><label class="campo">Operación <select name="o"><option value="">Al azar (1d20)</option>${op(Object.fromEntries(Object.entries(MISIONES).filter(([, m]) => m.libre).map(([k, m]) => [k, m.nombre])))}</select></label><label class="campo">Escuadrón <select name="e">${op(escuadrones())}</select></label><p class="pista">Tira condiciones, coloca Nubes y Turbulencias y despliega a los enemigos en una escena nueva con el mapa de la Operación.</p>`, "Generar", "fa-solid fa-dice");
   if (r) { const g = await M.batallaLibre(r.d, r.o); if (g) await M.desplegar(g.id, { ...g, escuadron: r.e }); }
 }
 async function dialogoMision() {
-  const r = await pide("Desplegar Misión Oficial", `<label class="campo">Misión <select name="m">${op(Object.fromEntries(Object.entries(MISIONES).filter(([, m]) => !m.libre).map(([k, m]) => [k, `${m.nombre} (${m.dif}, ${AREAS[m.area]})`])))}</select></label><label class="campo">Escuadrón <select name="e">${op(escuadrones())}</select></label><p class="pista">Se despliega sobre la escena abierta: ${N.esc(canvas.scene?.name)}.</p>`, "Desplegar", "fa-solid fa-map-location-dot");
-  if (r) await M.desplegar(r.m, { escuadron: r.e });
+  const r = await pide("Desplegar Misión Oficial", `<label class="campo">Misión <select name="m">${op(Object.fromEntries(Object.entries(MISIONES).filter(([, m]) => !m.libre).map(([k, m]) => [k, `${m.nombre} (${m.dif}, ${AREAS[m.area]})`])))}</select></label><label class="campo">Escuadrón <select name="e">${op(escuadrones())}</select></label><p class="pista">Crea una escena nueva con el mapa de la Misión y la abre para toda la mesa. Si has importado tu propia versión de ese mapa, usa la tuya.</p>`, "Desplegar", "fa-solid fa-map-location-dot");
+  if (r) { await M.escenaMision(r.m); await M.desplegar(r.m, { escuadron: r.e }); }
+}
+const elegirImagen = () => new Promise(r => new foundry.applications.apps.FilePicker.implementation({ type: "imagevideo", callback: r }).render({ force: true }));
+async function dialogoMapa() {
+  const src = await elegirImagen(); if (!src) return;
+  const t = await foundry.canvas.loadTexture(src).catch(() => null); if (!t?.width) return N.aviso("No se ha podido leer esa imagen.");
+  const px = { ancho: t.width, alto: t.height }, nombre = decodeURIComponent(src.split("/").pop().split("?")[0]).replace(/\.\w+$/, "").replace(/[_-]+/g, " ");
+  const r = await pide("Importar mapa", `<figure class="muestra"><img src="${N.esc(src)}" alt=""><figcaption>${px.ancho} x ${px.alto} px</figcaption></figure><label class="campo">Nombre <input type="text" name="n" value="${N.esc(nombre)}"></label>
+    <label class="campo">La imagen muestra <select name="t">${op({ jugable: "Solo la zona de juego (90 cm)", tapete: "Tapete oficial con borde (100 cm)", otra: "Otra medida" })}</select></label>
+    <div class="medidas"><label class="campo">Ancho real de la imagen (cm) <input type="number" name="w" value="90" min="1" max="300" step="any"></label><label class="campo">Borde no jugable (cm) <input type="number" name="b" value="0" min="0" step="any"></label></div>
+    <label class="campo">Usar en las Misiones de <select name="a">${op({ "": "Ninguna", ...AREAS })}</select></label><p class="pista">La zona jugable es cuadrada. Si la imagen no lo es, queda centrada.</p>`, "Crear escena", "fa-solid fa-map"); if (!r) return;
+  const [ancho, borde] = { jugable: [90, 0], tapete: [100, 5] }[r.t] ?? [Number(r.w), Number(r.b)], medidas = M.medirMapa({ px, ancho, borde });
+  if (!medidas) return N.aviso("Revisa las medidas: el borde no deja zona jugable.");
+  await M.importarMapa({ src, nombre: r.n.trim() || nombre, area: r.a, ...medidas });
 }
 async function dialogoBots() {
   if (!canvas.scene) return N.aviso("Abre una escena antes de añadir bots.");

@@ -1,7 +1,7 @@
 /** Genera los compendios de packs/ a partir de module/contenido.mjs. Uso: npm run build */
 import { compilePack } from "@foundryvtt/foundryvtt-cli";
 import crypto from "node:crypto"; import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { fileURLToPath } from "node:url";
-import { ACTIVOS, AREAS, ARMAS, ARMAS_ANJ, CAZAS, ESCENARIOS, MISIONES, OPOSICION } from "../module/contenido.mjs";
+import { ACTIVOS, AREAS, datosEscena, ARMAS, ARMAS_ANJ, CAZAS, ESCENARIOS, MISIONES, OPOSICION } from "../module/contenido.mjs";
 import { ATR, CAPACIDADES, ESPECIALES, INSIGNIAS, INSTALACIONES, RASGOS, SISTEMAS, TALENTOS, BASES, COSTE_INSTALACION } from "../module/reglas.mjs";
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), S = "systems/fox-one";
 export const id = s => { const h = crypto.createHash("sha256").update(`fox-one:${s}`).digest(), A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"; return Array.from({ length: 16 }, (_, i) => A[h[i] % 62]).join(""); };
@@ -21,8 +21,8 @@ export function docs() {
     items: a.armas.map((w, i) => embebida(cl, w, 1, {}, i)), prototypeToken: ficha(a.nombre, `${S}/assets/fichas/${a.icono}-${neutro ? "gris" : "roja"}.svg`, { width: b, height: b === 2 ? 1 : b, disposition: neutro ? 0 : -1, lockRotation: ["tierra", "navio", "estructura", "helicoptero", "globo", "zona"].includes(a.cat) }),
     system: { bando: neutro ? "gris" : "rojo", cat: a.cat, alt: a.alt, movil: { tiene: !!a.movil, vn: a.movil?.[0] ?? 0, fr: a.movil?.[1] ?? 0 }, operativo: a.operativo, co: { valor: a.co[0], pasivo: a.co[1] }, estr: { value: 0, max: a.estr }, cmb: a.cmb, cmc: a.cmc, recompensa: a.recompensa } }); });
   const armamento = Object.keys(TODAS).map((k, n) => { const w = TODAS[k]; return nac("items", `arma.${k}`, { ...arma(k, ["aa", "at"].includes(w.tipo) && ARMAS[k] ? 2 : 1), sort: n * 10 }); });
-  const escenas = Object.entries(AREAS).map(([k, nombre], n) => nac("scenes", `escena.${k}`, { name: nombre, sort: n * 10, navigation: true, width: 5000, height: 5000, padding: 0, backgroundColor: "#000000", background: { src: `${S}/assets/mapas/${k}.webp` }, thumb: `${S}/assets/mapas/mini-${k}.webp`, grid: { type: 0, size: 100, distance: 2, units: "cm", alpha: 0 }, tokenVision: false, fog: { exploration: false }, environment: { globalLight: { enabled: true } }, initial: { x: 2500, y: 2500, scale: 0.18 },
-    tokens: [], walls: [], lights: [], sounds: [], tiles: [], drawings: [], notes: [], regions: [], flags: { "fox-one": { area: k, mesa: { x: 50, y: 50, lado: 900 } } } }));
+  const escenas = Object.entries(AREAS).map(([k, nombre], n) => nac("scenes", `escena.${k}`, { ...datosEscena({ nombre, src: `${S}/assets/mapas/${k}.webp`, area: k }), sort: n * 10, thumb: `${S}/assets/mapas/mini-${k}.webp`,
+    tokens: [], walls: [], lights: [], sounds: [], tiles: [], drawings: [], notes: [], regions: [] }));
   const E = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]), tabla = (cab, F) => `<table><thead><tr>${cab.map(c => `<th>${E(c)}</th>`).join("")}</tr></thead><tbody>${F.map(f => `<tr>${f.map(c => `<td>${E(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const diario = (k, name, pags) => nac("journal", `diario.${k}`, { name, pages: pags.map(([t, h], i) => { const _id = id(`pag.${k}.${i}`); return { _id, _key: `!journal.pages!${id(`diario.${k}`)}.${_id}`, name: t, type: "text", title: { show: true, level: 1 }, text: { format: 1, content: h }, sort: (i + 1) * 1000, ownership: { default: -1 }, flags: {} }; }) });
   const nom = k => k.replace("*", "") === "caza" ? "Caza de la Oposición Aérea" : (CAZAS[k.replace("*", "")] ?? ACTIVOS[k.replace("*", "")]).nombre + (k.endsWith("*") ? " (Posicionamiento Aleatorio)" : "");

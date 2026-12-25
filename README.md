@@ -43,6 +43,10 @@ El automatismo trabaja en el equipo del Director, que debe tener abierta la esce
 
 Una casilla de la escena equivale a la peana de 20 mm. Las plantillas se midieron sobre el PDF oficial de Herramientas de Juego: 4, 6, 8 y 12 pulgadas para VN 1, 2, 3 y Misil. El morro de la ficha mira hacia arriba con rotación 0.
 
+**Misiones.** Cada Misión Oficial o Batalla Libre crea su propia escena con el mapa de su Área, así que no borra ni mezcla partidas anteriores.
+
+**Tus mapas.** «Importar mapa», en el Panel de Misión, convierte una imagen en una escena a escala. Indica si muestra solo la zona de juego (90 cm), un tapete oficial con su borde (100 cm con 5 de borde) u otra medida. Si la asignas a un Área de Operaciones, las Misiones de esa Área usarán tu imagen.
+
 ## Interpretaciones y erratas
 
 El contenido sale del Reglamento y del Manual PvP. Donde el texto deja dudas se ha aplicado esto:
@@ -56,7 +60,8 @@ El contenido sale del Reglamento y del Manual PvP. Donde el texto deja dudas se 
 - El Reglamento no da el Peso de los POD EWS y EWD: figuran con 0.
 - El C-130 «Killer Whale» usa el perfil del AC-130 (Tabla 23), el único Hércules con estadísticas.
 - Las posiciones de despliegue se leyeron sobre los mapas impresos: son aproximadas.
-- Painak Plateau y Santa Rosa DC usan el mapa impreso de su Misión, con sus marcas. Todos los mapas se incluyen a 2000 px; para más calidad sustituye el fondo de la escena por tu copia de los tapetes oficiales (100 x 100 cm con su borde negro).
+- El manual imprime el mapa girado respecto al tapete oficial en Burning Sky, Earthquake, Pathfinder y Known Rivals (90°) y en Broadsword (180°). La escena usa el tapete sin girar: el despliegue y los bordes de refuerzo se giran para caer sobre el mismo terreno.
+- Los tapetes de Sariff Desert, Sea of Andromeda y Prickpoint Facility son los oficiales, reducidos a 2000 px. Painak Plateau y Santa Rosa DC salen de los mapas impresos en el manual: cada uno aparece en dos Misiones con marcas distintas, y las marcas de uno se han tapado con el terreno del otro. Tienen menos detalle.
 
 ## Soporte y otros sistemas
 

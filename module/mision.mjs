@@ -1,5 +1,5 @@
 /* Secuencia de Ronda, despliegue, refuerzos, zonas y generador de Batalla Libre */
-import { ACTIVOS, AREAS, CAZAS, ESCENARIOS, MISIONES, OPOSICION } from "./contenido.mjs";
+import { ACTIVOS, AREAS, bordesTapete, datosEscena, enTapete, CAZAS, ESCENARIOS, MISIONES, OPOSICION } from "./contenido.mjs";
 import * as G from "./geometria.mjs";
 import * as R from "./reglas.mjs";
 import * as N from "./nucleo.mjs";
@@ -72,7 +72,7 @@ const dentroMesa = (m, v, eje, r = 10) => Math.max(m[eje] + r, Math.min(m[eje] +
 export async function posicionAleatoria(e, r = 10) { const t = await N.dados("2d6"), m = mesa(e), p = n => (n - 1) * m.lado / 5; return { x: dentroMesa(m, m.x + p(t.caras[1]), "x", r), y: dentroMesa(m, m.y + p(t.caras[0]), "y", r), caras: t.caras }; }
 const BORDES = { N: "superior", S: "inferior", O: "izquierdo", E: "derecho" };
 export async function entradaRefuerzo(e) {
-  const b = MISIONES[N.condiciones(e).mision]?.bordes?.length ? MISIONES[N.condiciones(e).mision].bordes : ["N", "S", "O", "E"], borde = b[Math.floor(Math.random() * b.length)], t = await N.dados("1d6"), m = mesa(e), q = (t.total - 1) * m.lado / 5;
+  const mi = MISIONES[N.condiciones(e).mision], b = mi?.bordes.length ? bordesTapete(mi) : ["N", "S", "O", "E"], borde = b[Math.floor(Math.random() * b.length)], t = await N.dados("1d6"), m = mesa(e), q = (t.total - 1) * m.lado / 5;
   const p = { N: { x: m.x + q, y: m.y }, S: { x: m.x + q, y: m.y + m.lado }, O: { x: m.x, y: m.y + q }, E: { x: m.x + m.lado, y: m.y + q } }[borde];
   return { x: dentroMesa(m, p.x, "x"), y: dentroMesa(m, p.y, "y"), nombre: BORDES[borde], punto: t.total };
 }
@@ -101,11 +101,33 @@ async function refuerzos(e, L, m, c, r) {
 }
 /** Objetivo «Atacar a» impreso en la Misión: el Activo aliado más cercano de ese tipo */
 function blancoMision(e, m, clave, p) { const k = m.blancos?.[clave]; if (!k) return undefined; const o = N.fichas(e).filter(d => d.actor.system.bando === "azul" && d.actor.getFlag(ID, "clave") === k).sort((a, b) => G.dist(N.pieza(a), p) - G.dist(N.pieza(b), p))[0]; return o ? { tipo: "atacar", blanco: o.uuid, puntos: [] } : undefined; }
+/** Crea la escena de una Misión con el mapa de su Área y la abre. Si el mundo ya tiene ese mapa (el último importado manda), usa su fondo; si no, el del compendio */
+export async function escenaMision(id) {
+  const m = MISIONES[id], S = game.scenes.filter(s => s.getFlag(ID, "area") === m.area && !s.getFlag(ID, "mision"));
+  let src = S.filter(s => s.getFlag(ID, "importada")).at(-1) ?? S[0];
+  if (!src) { const pack = game.packs.get(`${ID}.escenas`); src = await pack.getDocument((await pack.getIndex({ fields: [`flags.${ID}.area`] })).find(x => foundry.utils.getProperty(x, `flags.${ID}.area`) === m.area)._id); }
+  const { _id, ...d } = src.toObject(), { area, mesa } = d.flags[ID];
+  const e = await Scene.create({ ...d, name: m.nombre, active: false, navigation: true, folder: null, tokens: [], drawings: [], regions: [], notes: [], flags: { [ID]: { area, mesa, mision: id } } });
+  return abrirEscena(e);
+}
+async function abrirEscena(e) { await e.activate(); if (canvas.scene?.id !== e.id || !canvas.ready) await new Promise(r => Hooks.once("canvasReady", r)); return e; }
+/** Zona jugable cuadrada y centrada dentro de una imagen de `ancho` cm reales. px: tamaño de la imagen en píxeles */
+export function medirMapa({ px, ancho, borde = 0 }) {
+  const w = ancho * 10, h = w * px.alto / px.ancho, lado = Math.min(w, h) - borde * 20;
+  return w > 0 && borde >= 0 && lado > 0 ? { ancho: w, alto: h, mesa: { x: (w - lado) / 2, y: (h - lado) / 2, lado } } : null;
+}
+/** Convierte una imagen en una escena a escala y la abre */
+export async function importarMapa({ src, nombre, area = "", ...medidas }) {
+  const e = await Scene.create(datosEscena({ nombre, src, area, importada: true, ...medidas }));
+  if (e.levels && !e.initialLevel?.background?.src) await e.updateEmbeddedDocuments("Level", [{ _id: e.initialLevel.id, "background.src": src }]);      // v14 guarda el fondo en el Nivel
+  try { await e.update({ thumb: (await e.createThumbnail()).thumb }); } catch (err) { console.warn(err); }                                              // sin miniatura la escena sirve igual
+  return abrirEscena(e);
+}
 const NIVEL = { C: 0, B: 1, A: 2, S: 3 };
 /** Despliega una Misión del capítulo 4 en la escena activa */
 export async function desplegar(id, { dificultad, oposicion, escuadron } = {}) {
   const m = MISIONES[id], e = canvas.scene; if (!m || !e) return;
-  const M = mesa(e), [x0, y0, x1, y1] = m.m, a = (x, y) => ({ x: dentroMesa(M, M.x + (x - x0) / (x1 - x0) * M.lado, "x"), y: dentroMesa(M, M.y + (y - y0) / (y1 - y0) * M.lado, "y") }), q = centro(e);
+  const M = mesa(e), a = (x, y) => { const [fx, fy] = enTapete(m, x, y); return { x: dentroMesa(M, M.x + fx * M.lado, "x"), y: dentroMesa(M, M.y + fy * M.lado, "y") }; }, q = centro(e);
   await e.setFlag(ID, "condiciones", { ...N.condiciones(e), mision: id, dificultad: dificultad ?? m.dif[0], oposicion: oposicion ?? "", ...(m.libre ? {} : { noche: m.noche ?? 0, viento: m.viento ?? 0, radar: m.radar ?? 0, av: 0, arena: "" }) });
   const pts = m.puntos?.map(([n, x, y]) => ({ n, ...a(x, y) })) ?? [], k = N.pxmm(e);
   for (const [c, x, y] of m.aliados ?? []) {
@@ -170,9 +192,7 @@ export async function zonasAleatorias(e, nubes, turb) {
 export async function batallaLibre(dificultad, op = "") {
   const t = async (f, x) => { const r = await N.dados(f); x.push(r.roll); return r.total; }, rolls = [], ids = ["burning", "fleet", "earthquake", "jungle"];
   const n0 = op ? 0 : await t("1d20", rolls), id = op || ids[Math.ceil(n0 / 5) - 1], m = MISIONES[id], nz = await t("1d6", rolls), z = R.NUBES[nz], nh = await t("1d6", rolls), no = await t("1d6", rolls), ne = await t("1d6", rolls), ent = R.ENTORNO(ne), opo = OPOSICION[dificultad][no - 1];
-  let e = canvas.scene; const src = game.scenes.find(s => s.getFlag(ID, "area") === m.area);
-  if (src) e = src; else { const pack = game.packs.get(`${ID}.escenas`), i = (await pack.getIndex({ fields: [`flags.${ID}.area`] })).find(x => foundry.utils.getProperty(x, `flags.${ID}.area`) === m.area); if (i) e = await game.scenes.importFromCompendium(pack, i._id); }
-  if (canvas.scene?.id !== e.id) { await e.activate(); await new Promise(r => canvas.scene?.id === e.id && canvas.ready ? r() : Hooks.once("canvasReady", r)); }
+  const e = await escenaMision(id);
   await e.setFlag(ID, "condiciones", { mision: id, dificultad, oposicion: opo, noche: nh > 3 ? 2 : 0, viento: ent.viento ?? 0, radar: ent.radar ?? 0, av: ent.av ?? 0 });
   await zonasAleatorias(e, z.n, z.u);
   await N.tarjeta({ titulo: `Batalla Libre: ${m.nombre}`, sub: `Dificultad ${dificultad}. ${AREAS[m.area]}`, rolls, filas: [...(n0 ? [{ t: "Operación (1d20)", v: n0, crudo: true }] : []), { t: `Nubes y Turbulencias (${nz})`, v: z.t, crudo: true }, { t: `Hora (${nh})`, v: nh > 3 ? "Nocturna" : "Diurna", crudo: true }, { t: `Oposición Aérea (${no})`, v: CAZAS[opo].nombre, crudo: true }, { t: `Entorno (${ne})`, v: ent.t, crudo: true }, { t: "Recompensa base", v: `${R.RECOMPENSA_LIBRE[dificultad].toLocaleString("es")} Créditos`, crudo: true }] });
