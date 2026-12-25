@@ -5,12 +5,14 @@ import * as N from "./nucleo.mjs";
 import * as M from "./mision.mjs";
 import * as A from "./anj.mjs";
 import * as R from "./reglas.mjs";
+import * as Auto from "./autopiloto.mjs";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const op = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${n}</option>`).join("");
 export class Panel extends N.ConScroll(HandlebarsApplicationMixin(ApplicationV2)) {
   static DEFAULT_OPTIONS = { id: "fox-panel", classes: ["fox-one", "fox-panel"], window: { title: "Panel de Misión", icon: "fa-solid fa-jet-fighter", resizable: true }, position: { width: 400, height: 660 },
     actions: { iniciar: M.iniciar, avanzar: function () { return this.ocupar(M.avanzar); }, terminar: async () => { if (await N.confirmar(null, "Terminar combate", "<p>Se borra la secuencia de Ronda. Las fichas se quedan en la escena.</p>", "Terminar", "Cancelar")) await game.combat?.delete(); },
-      anj: function (e, t) { return this.ocupar(async () => { const d = A.siguiente(canvas.scene, N.fase(), t.dataset.bando); if (!d) return ui.notifications.info("No quedan ANJ por activar en esta fase."); d.object && canvas.animatePan({ ...d.object.center, duration: 250 }); await A.activar(d); if (N.enJuego(d) && !d.actor.system.turno[N.fase() === "cabina" ? "actuado" : "movido"]) await d.actor.update({ [`system.turno.${N.fase() === "cabina" ? "actuado" : "movido"}`]: true }); }); },
+      anj: function (e, t) { return this.ocupar(async () => { const d = A.siguiente(canvas.scene, N.fase(), t.dataset.bando); if (!d) return ui.notifications.info("No quedan ANJ por activar en esta fase."); d.object && canvas.animatePan({ ...d.object.center, duration: 250 }); await A.activarTurno(d); }); },
+      auto: (e, t) => game.settings.set(N.ID, "anjAuto", t.dataset.modo), bots: () => dialogoBots(),
       ver: (e, t) => { const o = canvas.tokens.get(t.dataset.id); if (!o) return; canvas.animatePan({ ...o.center, duration: 250 }); o.control({ releaseOthers: true }); }, hoja: (e, t) => canvas.scene.tokens.get(t.dataset.id)?.actor?.sheet.render(true),
       libre: () => dialogoLibre(), desplegar: () => dialogoMision(), refuerzo: () => dialogoFicha(), zona: () => dialogoZona(), condiciones: () => dialogoCondiciones(), pvp: () => dialogoPvP(), aleatorio: async () => { const p = await M.posicionAleatoria(canvas.scene); const k = N.pxmm(canvas.scene); canvas.ping?.({ x: p.x * k, y: p.y * k }); await N.tarjeta({ titulo: "Posicionamiento Aleatorio", sub: `Vertical ${p.caras[0]}, horizontal ${p.caras[1]}` }); },
       iniciativa: async () => { const c = N.combate(); await c?.setFlag(N.ID, "iniciativaImpar", (c.getFlag(N.ID, "iniciativaImpar") ?? "azul") === "azul" ? "rojo" : "azul"); },
@@ -18,11 +20,15 @@ export class Panel extends N.ConScroll(HandlebarsApplicationMixin(ApplicationV2)
   static PARTS = { panel: { template: `systems/${N.ID}/templates/panel.hbs` } };
   async ocupar(fn) { if (this._o) return; this._o = true; this.element.classList.add("ocupada"); try { await fn(); } finally { this._o = false; this.element?.classList.remove("ocupada"); this.render(); } }
   async _prepareContext() {
-    const e = canvas.scene, c = N.combate(), f = N.fase(), F = e ? N.fichas(e) : [], campo = f === "cabina" ? "actuado" : "movido", cond = N.condiciones(e), aj = b => F.filter(d => d.actor.type === "caza" && d.actor.system.bando === b && !d.actor.system.turno[campo]).length;
-    const bandos = ["azul", "rojo", "gris"].map(b => ({ b, nombre: { azul: "Azul", rojo: "Rojo", gris: "Neutral" }[b], L: F.filter(d => d.actor.system.bando === b).map(d => { const s = d.actor.system; return { id: d.id, nombre: d.name, img: d.texture.src, hecho: c && s.turno[campo], estado: s.estado === "perdida" ? "Pérdida" : s.estado === "barrena" ? "Barrena" : "", datos: d.actor.type === "caza" ? `VN ${s.vn}, Alt ${s.alt}` : s.alt ? `Alt ${s.alt}` : "Tierra", mio: d.actor.isOwner }; }) })).filter(x => x.L.length);
-    let turno = ""; if (N.pvp() && c) { const i = M.bandoIniciativa(c.round), o = i === "azul" ? "rojo" : "azul", ni = aj(i), no = aj(o); turno = `Iniciativa: bando ${i}.`; if (f === "movimiento" && ni > no) turno += ` Activa ${R.activacionesSeguidas(ni, no, true)} ${R.activacionesSeguidas(ni, no, true) === 1 ? "caza" : "cazas seguidos"}.`; if (f === "movimiento" && no > ni) turno += ` El bando ${o} activa ${R.activacionesSeguidas(no, ni, false)} ${no - ni === 1 ? "caza" : "cazas"} cuando le toque.`; }
+    const e = canvas.scene, c = N.combate(), f = N.fase(), F = e ? N.fichas(e) : [], campo = f === "cabina" ? "actuado" : "movido", cond = N.condiciones(e);
+    const bandos = ["azul", "rojo", "gris"].map(b => ({ b, nombre: { azul: "Azul", rojo: "Rojo", gris: "Neutral" }[b], L: F.filter(d => d.actor.system.bando === b).map(d => { const s = d.actor.system; return { id: d.id, nombre: d.name, img: d.texture.src, hecho: c && s.turno[campo], estado: s.estado === "perdida" ? "Pérdida" : s.estado === "barrena" ? "Barrena" : "", datos: d.actor.type === "caza" ? `VN ${s.vn}, Alt ${s.alt}` : s.alt ? `Alt ${s.alt}` : "Tierra", mio: d.actor.isOwner, bot: N.esBot(d.actor) }; }) })).filter(x => x.L.length);
+    const t = Auto.turno(e), pvp = N.pvp(); let turno = "";
+    if (t && !t.quien) turno = "Todos han actuado.";
+    else if (t && pvp) { const i = M.bandoIniciativa(c.round), o = t.quien === "azul" ? "rojo" : "azul", n = f === "movimiento" && t.quedan[o] ? R.activacionesSeguidas(t.quedan[t.quien], t.quedan[o], t.quien === i) : 1; turno = `Turno del bando ${t.quien}${t.responde ? `: ${t.responde} puede responder al ataque` : t.d ? `: ${t.d.name}` : ""}.${n > 1 ? ` Activa ${n} cazas seguidos.` : ""} Iniciativa: ${i}.`; }
+    else if (t && N.ajuste("anjAuto") !== "no") turno = { jugador: "Turno de un jugador.", enemigo: "Turno de un ANJ enemigo.", aliado: "Turno de un ANJ aliado." }[t.quien];
+    if (turno && t?.quien && f === "cabina" && !t.d) turno += " Quien no gaste todos sus PA debe pulsar «Terminar activación».";
     const et = [cond.noche && `Nocturna (${cond.noche})`, cond.viento && "Viento Cruzado", cond.radar && "Interferencia en Radar", cond.av && "Tormenta Solar", cond.extremo && "Clima Extremo", cond.arena && `Tormenta de arena ${cond.arena}`].filter(Boolean).join(", ");
-    return { gm: game.user.isGM, escena: e?.name, combate: !!c, ronda: c?.round, f, movimiento: f === "movimiento", bandos, turno, pvp: N.pvp(), pv: { azul: 0, rojo: 0, ...e?.getFlag(N.ID, "pv") }, mision: MISIONES[cond.mision]?.nombre ?? ESCENARIOS[cond.escenario]?.nombre, condiciones: et,
+    return { gm: game.user.isGM, escena: e?.name, combate: !!c, ronda: c?.round, f, movimiento: f === "movimiento", bandos, turno, pvp, modos: Object.entries(Auto.MODOS).map(([modo, nombre]) => ({ modo, nombre, activo: N.ajuste("anjAuto") === modo })), pv: { azul: 0, rojo: 0, ...e?.getFlag(N.ID, "pv") }, mision: MISIONES[cond.mision]?.nombre ?? ESCENARIOS[cond.escenario]?.nombre, condiciones: et,
       misiles: e ? N.misiles(e).map(m => ({ nombre: m.name, id: m.id, img: m.texture.src, blanco: (() => { try { return fromUuidSync(N.misilDe(m).objetivo)?.name; } catch { return ""; } })(), rondas: N.misilDe(m).rondas })) : [], hayAliados: F.some(d => d.actor.system.bando === "azul" && d.actor.system.anj) };
   }
 }
@@ -37,6 +43,15 @@ async function dialogoLibre() {
 async function dialogoMision() {
   const r = await pide("Desplegar Misión Oficial", `<label class="campo">Misión <select name="m">${op(Object.fromEntries(Object.entries(MISIONES).filter(([, m]) => !m.libre).map(([k, m]) => [k, `${m.nombre} (${m.dif}, ${AREAS[m.area]})`])))}</select></label><label class="campo">Escuadrón <select name="e">${op(escuadrones())}</select></label><p class="pista">Se despliega sobre la escena abierta: ${N.esc(canvas.scene?.name)}.</p>`, "Desplegar", "fa-solid fa-map-location-dot");
   if (r) await M.desplegar(r.m, { escuadron: r.e });
+}
+async function dialogoBots() {
+  if (!canvas.scene) return N.aviso("Abre una escena antes de añadir bots.");
+  const L = { "": "Al azar", ...Object.fromEntries(Object.entries(CAZAS).filter(([, c]) => c.vc).map(([k, c]) => [k, `${c.nombre} (${c.clase}, ${c.vc})`])) };
+  const r = await pide("Añadir bots", `<label class="campo">Bando <select name="b">${op({ rojo: "Rojo", azul: "Azul" })}</select></label><label class="campo">Modalidad <select name="m">${op(Object.fromEntries(Object.entries(R.MODALIDADES).map(([k, m]) => [k, `${m.nombre} (${m.clases.join("/")}, ${m.vc})`])))}</select></label>${[1, 2, 3, 4].map(i => `<label class="campo">Caza ${i} <select name="c${i}">${op(L)}</select></label>`).join("")}<p class="pista">Déjalos todos al azar para un Escuadrón que cumpla la Modalidad, o elige los 4. Prepara antes el Escenario: de él depende la zona de despliegue.</p>`, "Desplegar bots", "fa-solid fa-robot"); if (!r) return;
+  const el = [r.c1, r.c2, r.c3, r.c4].filter(Boolean); if (el.length && el.length < 4) return N.aviso("Elige los 4 cazas o déjalos todos al azar.");
+  const claves = el.length ? el : M.escuadronAzar(r.m); if (!claves) return N.aviso("No hay cazas suficientes para esa Modalidad.");
+  const { errores } = R.validarPvP(claves.map(k => CAZAS[k]), r.m); if (errores.length) return N.aviso(errores.join(" "));
+  await M.desplegarBots(canvas.scene, r.b, claves);
 }
 async function dialogoFicha() {
   const T = { ...Object.fromEntries(Object.entries(ACTIVOS).map(([k, a]) => [k, a.nombre])), ...Object.fromEntries(Object.entries(CAZAS).map(([k, a]) => [k, `${a.nombre} (${a.clase})`])) };

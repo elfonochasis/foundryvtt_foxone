@@ -1,4 +1,4 @@
-/* Patrones de Comportamiento de los ANJ (cap. 2) */
+/* Patrones de Comportamiento de los ANJ (cap. 2). Los bots de PvP deciden con ellos, pero se rigen por las reglas de los jugadores */
 import * as G from "./geometria.mjs";
 import * as N from "./nucleo.mjs";
 import * as J from "./juego.mjs";
@@ -6,9 +6,10 @@ const T = d => d.actor.system, cerca = (d, L) => { const p = N.pieza(d); return 
 const vuelaComoCaza = d => d.actor.type === "caza" || ["dron", "pesado"].includes(T(d).cat);
 const uuid = u => { try { const d = u ? fromUuidSync(u) : null; return N.enJuego(d) ? d : null; } catch { return null; } };
 
+const canon = d => d.actor.items.find(i => i.type === "arma" && i.system.categoria === "canon" && !i.system.perdida && i.system.quedan > 0);
 /** A quién ataca: primero quien le provocó (Al Encuentro), luego lo que dicte su Objetivo */
 export function blancoDe(d) {
-  const s = T(d), E = N.enemigos(d).filter(o => !["globo", "zona"].includes(T(o).cat)), al = uuid(s.alEncuentro);
+  const s = T(d), bot = N.esBot(d.actor), E = N.enemigos(d).filter(o => bot ? T(o).cat !== "zona" || canon(d) : !["globo", "zona"].includes(T(o).cat)), al = bot ? null : uuid(s.alEncuentro);
   if (al && !s.rasgos.includes("obstinado")) return al;
   if (s.objetivo.tipo === "atacar") { const o = uuid(s.objetivo.blanco); if (o) return o; }
   if (s.objetivo.tipo === "defender") { const p = uuid(s.objetivo.blanco); if (p && E.length) return cerca(p, E)[0].o; }
@@ -28,7 +29,7 @@ export function mejorPlantilla(p, vn, punto, colores) {
 }
 export async function mover(d) {
   const s = T(d), p = N.pieza(d); if (s.turno.movido) return;
-  if (d.actor.type === "caza" && s.estado !== "vuelo") return J.recuperar(d);
+  if (d.actor.type === "caza" && s.estado !== "vuelo") { await J.recuperar(d, N.esBot(d.actor) && s.fuel.value > 0); return T(d).estado === "vuelo" && !T(d).turno.movido ? mover(d) : undefined; }   // tras la Pérdida sigue volando a VN 1
   if (s.cat === "globo") { const alt = s.alt - 1; await d.actor.update({ "system.alt": Math.max(0, alt), "system.turno.movido": true }); if (alt <= 0) { await d.update({ hidden: true }); await N.tarjeta({ actor: d.actor, titulo: d.name, sub: "Toca tierra y ya no puede ser destruido." }); } return; }
   if (d.actor.type === "activo" && !s.movil.tiene) return;
   const o = blancoDe(d), q = destino(d), punto = q ?? (o && N.pieza(o)); if (!punto) return d.actor.update({ "system.turno.movido": true });
@@ -50,16 +51,18 @@ export async function mover(d) {
   await J.maniobrar(d, { vn, alt, tpl: m.tpl.id, lado: m.lado }); await llegada(d);
 }
 export async function cabina(d) {
-  const s = T(d), a = d.actor, armas = () => a.items.filter(i => i.type === "arma" && !i.system.perdida && i.system.categoria !== "bomba" && i.system.categoria !== "pod").sort((x, y) => x.sort - y.sort);
+  const s = T(d), a = d.actor, armas = () => a.items.filter(i => i.type === "arma" && !i.system.perdida && i.system.categoria !== "bomba" && i.system.categoria !== "pod" && (!N.esBot(a) || i.system.quedan > 0)).sort((x, y) => x.sort - y.sort);
   if (s.turno.actuado) return;
   if (a.type === "caza") {
-    if (s.estado !== "vuelo") return J.terminar(d);
+    const bot = N.esBot(a), rival = bot ? uuid(s.turno.respuesta) : null;
+    if (rival) { const i = armas().find(i => i.system.categoria !== "bvr" && !J.solucion(d, i.system, rival).motivo); if (i) await J.atacar(d, i, rival); }     // Ataque simultáneo, aunque le hayan Derribado
+    if (T(d).estado !== "vuelo") return J.terminar(d);
     await J.resolverBombas(d); const pr = blancoDe(d);
-    const candidatos = () => { const L = pr ? [pr] : []; if (s.rasgos.includes("oportunista")) L.push(...cerca(d, N.enemigos(d)).map(x => x.o).filter(o => o.id !== pr?.id)); return L.filter(N.enJuego); };
+    const candidatos = () => { const L = pr ? [pr] : []; if (bot || s.rasgos.includes("oportunista")) L.push(...cerca(d, N.enemigos(d)).map(x => x.o).filter(o => o.id !== pr?.id)); return L.filter(N.enJuego); };
     for (let g = 0; g < 3 && T(d).paQuedan > 0 && T(d).estado === "vuelo"; g++) {
       const t = T(d).turno, libre = i => !t.ataques || (i.system.categoria === "bvr" && t.categoria === "bvr" && t.ataques < 2); let hecho = false;
-      for (const o of candidatos()) { const i = armas().find(i => libre(i) && !J.solucion(d, i.system, o).motivo); if (i) { await J.atacar(d, i, o); hecho = true; break; } }
-      if (!hecho) { const o = candidatos().find(o => T(o).alt > 0 && !J.impedimentoFijar(d, o)); if (o) { await J.fijar(d, o); hecho = true; } }
+      for (const o of candidatos()) { const i = armas().find(i => libre(i) && (T(o).cat !== "zona" || i.system.categoria === "canon") && !J.solucion(d, i.system, o).motivo); if (i) { await J.atacar(d, i, o); hecho = true; break; } }
+      if (!hecho) { const o = candidatos().find(o => T(o).alt > 0 && T(o).cat !== "zona" && !J.impedimentoFijar(d, o)); if (o) { await J.fijar(d, o); hecho = true; } }
       if (!hecho) break;
     }
     return J.terminar(d);
@@ -81,3 +84,8 @@ export function siguiente(escena, f, bando = "rojo") {
   return L.map(d => ({ d, m: aj.length ? cerca(d, aj)[0].d + Math.random() * 0.01 : 0 })).sort((a, b) => a.m - b.m)[0]?.d ?? null;
 }
 export const activar = d => N.fase() === "cabina" ? cabina(d) : mover(d);
+/** Activa la ficha y la da por hecha, aunque no haya podido hacer nada */
+export async function activarTurno(d) {
+  const campo = N.fase() === "cabina" ? "actuado" : "movido";
+  try { await activar(d); } finally { if (d.actor && !T(d).turno[campo]) await d.actor.update({ [`system.turno.${campo}`]: true }); }
+}

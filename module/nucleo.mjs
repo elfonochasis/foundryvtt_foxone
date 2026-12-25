@@ -31,7 +31,11 @@ async function preguntar({ titulo, html, icono: ic = "fa-solid fa-jet-fighter", 
   return foundry.applications.api.DialogV2.wait({ window: { title: titulo, icon: ic }, classes: ["fox-one", "fox-dialogo"], content: html, rejectClose: false, modal: false,
     buttons: opciones.map((o, i) => ({ action: o.id, label: o.nombre, icon: o.icono, default: i === 0, callback: (ev, b) => ({ id: o.id, ...Object.fromEntries(new FormData(b.form)) }) })) });
 }
-export async function pedir(actor, datos) {
+/** Caza que juega solo en PvP. Es un Activo Jugador a todos los efectos: gasta Fuel, armas y Contramedidas */
+export const esBot = actor => actor?.type === "caza" && !!actor.system.bot && pvp();
+/** datos.bot: respuesta que da un bot, sin preguntar a nadie */
+export async function pedir(actor, { bot = null, ...datos }) {
+  if (esBot(actor)) return bot;
   const u = responsable(actor);
   if (u.id === game.user.id) return preguntar(datos);
   try { return await u.query(`${ID}.preguntar`, datos, { timeout: 90000 }); } catch { ui.notifications.info(`${u.name} no ha respondido; se continúa sin su decisión.`); return null; }
@@ -40,7 +44,7 @@ export function registrarConsultas() {
   CONFIG.queries[`${ID}.op`] = ({ op, args }) => { if (!game.user.isGM || !OPS[op]) throw new Error("Operación no permitida"); return OPS[op](args); };
   CONFIG.queries[`${ID}.preguntar`] = preguntar;
 }
-export const confirmar = (actor, titulo, html, si = "Sí", no = "No") => pedir(actor, { titulo, html, opciones: [{ id: "si", nombre: si, icono: "fa-solid fa-check" }, { id: "no", nombre: no, icono: "fa-solid fa-xmark" }] }).then(r => r?.id === "si");
+export const confirmar = (actor, titulo, html, si = "Sí", no = "No") => pedir(actor, { titulo, html, bot: { id: "si" }, opciones: [{ id: "si", nombre: si, icono: "fa-solid fa-check" }, { id: "no", nombre: no, icono: "fa-solid fa-xmark" }] }).then(r => r?.id === "si");
 
 /* --- Chat --- */
 export async function tarjeta({ actor, titulo, sub = "", filas = [], dado, resultado, tono = "neutro", texto = "", rolls = [] }) {

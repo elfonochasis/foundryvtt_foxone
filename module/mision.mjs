@@ -9,16 +9,20 @@ const { ID } = N;
 export const fichaSrc = (actor, bando = actor.system.bando) => { const s = actor.system, t = bando === "rojo" ? "roja" : bando === "gris" ? "gris" : "azul"; return `systems/${ID}/assets/fichas/${actor.type === "caza" ? `caza-${R.letra(s.clase || "C").toLowerCase()}` : actor.getFlag(ID, "icono") ?? "instalacion"}-${t}.svg`; };
 
 /* ============ Ronda ============ */
-const TURNO0 = { movido: false, actuado: false, ews: false }, TURNO_CAZA = { ...TURNO0, pa: 0, ataques: 0, categoria: "", extraPA: false, sinPA: false, sinNaranja: false, defensa: 0, avPen: 0, predestinado: false, respuesta: "" };
+const TURNO0 = { movido: false, actuado: false, ews: false }, TURNO_CAZA = { ...TURNO0, pa: 0, ataques: 0, categoria: "", extraPA: false, sinPA: false, sinNaranja: false, defensa: 0, avPen: 0, predestinado: false, respuesta: "", enCurso: false };
 export async function iniciar() {
   if (!canvas.scene) return N.aviso("Abre una escena antes de empezar.");
   const F = N.fichas(canvas.scene); if (!F.length) return N.aviso("Coloca las fichas en la escena antes de empezar.");
   const c = game.combat ?? await Combat.implementation.create({ scene: canvas.scene.id, active: true }), faltan = F.filter(d => !c.combatants.some(x => x.tokenId === d.id));
   if (faltan.length) await c.createEmbeddedDocuments("Combatant", faltan.map(d => ({ tokenId: d.id, sceneId: canvas.scene.id, actorId: d.actorId, initiative: 0 })));
-  await limpiar(canvas.scene, true); await c.setFlag(ID, "fase", "movimiento"); if (!c.started) await c.startCombat();
-  if (N.pvp()) await iniciativa(c);
-  await inicioRonda(1);
+  await enTransicion(c, async () => {
+    await limpiar(canvas.scene, true); await c.setFlag(ID, "fase", "movimiento"); if (!c.started) await c.startCombat();
+    if (N.pvp()) await iniciativa(c);
+    await inicioRonda(1);
+  });
 }
+/** Mientras se prepara una fase nadie juega solo: el piloto automático espera a que acabe */
+async function enTransicion(c, fn) { await c.setFlag(ID, "transicion", true); try { return await fn(); } finally { await c.setFlag(ID, "transicion", false); } }
 async function iniciativa(c) {
   const a = await N.dados("1d20"); let b = await N.dados("1d20"); while (b.total === a.total) b = await N.dados("1d20");
   const gana = a.total > b.total ? "azul" : "rojo"; await c.setFlag(ID, "iniciativaImpar", gana);
@@ -30,8 +34,11 @@ async function limpiar(escena, todo = false) {
 }
 export async function avanzar() {
   const c = N.combate(); if (!c) return iniciar();
-  const escena = canvas.scene, f = N.fase(), F = N.fichas(escena), pend = F.filter(d => f === "movimiento" ? !d.actor.system.turno.movido && (d.actor.type === "caza" || d.actor.system.movil.tiene) : !d.actor.system.turno.actuado && (d.actor.type === "caza" ? d.actor.system.paQuedan > 0 : d.actor.system.operativo));
+  const escena = canvas.scene, f = N.fase(), F = N.fichas(escena), pend = F.filter(d => !N.pvp() || d.actor.type === "caza").filter(d => f === "movimiento" ? !d.actor.system.turno.movido && (d.actor.type === "caza" || d.actor.system.movil.tiene) : !d.actor.system.turno.actuado && (d.actor.type === "caza" ? d.actor.system.paQuedan > 0 : d.actor.system.operativo));
   if (pend.length && !await N.confirmar(null, "Faltan activaciones", `<p>${pend.length} ${pend.length === 1 ? "Activo no ha" : "Activos no han"} actuado: ${pend.map(d => N.esc(d.name)).join(", ")}.</p>`, "Avanzar igualmente", "Volver")) return;
+  return enTransicion(c, () => cambiarFase(c, escena, f));
+}
+async function cambiarFase(c, escena, f) {
   if (f === "movimiento") {
     await misilesPendientes(escena); await c.setFlag(ID, "fase", "cabina");
     for (const d of N.fichas(escena)) if (d.actor.system.turno.ewd || d.actor.system.turno.ewsd) await d.actor.update({ "system.turno.ewd": false, ...(d.actor.type === "caza" ? { "system.turno.ewsd": false } : {}) });
@@ -48,9 +55,13 @@ async function inicioRonda(r) {
   const ref = m?.ref[r], L = Array.isArray(ref) ? ref : ref?.[c.dificultad];
   if (L?.length) { await refuerzos(e, L, m, c, r); avisos.push(`Refuerzos: ${L.map(k => nombreDe(k.replace("*", ""), c)).join(", ")}.`); }
   if (N.pvp() && c.escenario === "suministros") { const libre = !N.fichas(e).some(d => d.actor.system.cat === "globo" && G.dist(N.pieza(d), centro(e)) < 20); for (let i = 0; i < 2; i++) await colocar(e, "globo", { ...(i === 0 && libre ? centro(e) : await posicionAleatoria(e)), alt: 4, bando: "gris" }); avisos.push("Se colocan 2 Globos a Alt 4."); }
+  // Refuerzos y Globos entran ya activados: no cuentan como turnos de la secuencia PvE
+  const cuenta = k => Object.fromEntries(["enemigo", "aliado"].map(b => [b, e.tokens.filter(d => rolDe(d) === b && d.actor.system.turno[k]).length])); await N.combate()?.setFlag(ID, "previos", { movimiento: cuenta("movido"), cabina: cuenta("actuado") });
   if (fin && r === fin) avisos.push("Es la última Ronda.");
   await N.tarjeta({ titulo: `Ronda ${r}`, sub: `Fase de Movimiento${N.pvp() ? `. Iniciativa: ${bandoIniciativa(r)}` : ""}`, texto: avisos.map(N.esc).join("<br>") });
 }
+/** Papel de una ficha en la secuencia PvE */
+export const rolDe = d => !["caza", "activo"].includes(d.actor?.type) ? null : d.actor.type === "caza" && !d.actor.system.anj ? "jugador" : { rojo: "enemigo", azul: "aliado" }[d.actor.system.bando] ?? null;
 export const bandoIniciativa = r => { const i = N.combate()?.getFlag(ID, "iniciativaImpar") ?? "azul"; return r % 2 ? i : i === "azul" ? "rojo" : "azul"; };
 
 /* ============ Mesa: posicionamiento ============ */
@@ -77,7 +88,7 @@ async function actorDe(k) {
 /** Coloca un ANJ. op: x, y (mm), h, bando, alt, rasgos */
 export async function colocar(e, clave, op) {
   const a = await actorDe(clave), caza = a.type === "caza", bando = op.bando ?? "rojo", doc = { parent: e, width: a.prototypeToken.width, height: a.prototypeToken.height };
-  const n = e.tokens.filter(t => t.actorId === a.id).length + 1, sys = { bando, rasgos: op.rasgos ?? [], ...(op.alt !== undefined ? { alt: op.alt } : {}), ...(caza ? { anj: true } : {}), ...(op.blindaje ? { blindaje: { value: a.system.blindaje.max + op.blindaje, max: a.system.blindaje.max + op.blindaje } } : {}), ...(op.turno ? { turno: op.turno } : {}), ...(op.objetivo ? { objetivo: op.objetivo } : {}) };
+  const n = e.tokens.filter(t => t.actorId === a.id).length + 1, sys = { bando, rasgos: op.rasgos ?? [], ...(op.alt !== undefined ? { alt: op.alt } : {}), ...(caza ? { anj: !op.bot, bot: !!op.bot } : {}), ...(op.blindaje ? { blindaje: { value: a.system.blindaje.max + op.blindaje, max: a.system.blindaje.max + op.blindaje } } : {}), ...(op.turno ? { turno: op.turno } : {}), ...(op.objetivo ? { objetivo: op.objetivo } : {}) };
   const t = await a.getTokenDocument({ ...N.aToken(doc, { x: op.x, y: op.y, h: op.h ?? 0 }), name: `${op.nombre ?? a.name} ${n}`, actorLink: false, disposition: bando === "azul" ? 1 : bando === "gris" ? 0 : -1, texture: { src: fichaSrc(a, bando) }, delta: { system: sys }, flags: { [ID]: op.globo ? { globo: true } : {} } }, { parent: e });
   const [tk] = await e.createEmbeddedDocuments("Token", [t.toObject()]); const c = N.combate(); if (c) await c.createEmbeddedDocuments("Combatant", [{ tokenId: tk.id, sceneId: e.id, actorId: a.id, initiative: 0 }]); return tk;
 }
@@ -119,6 +130,22 @@ export async function desplegarEscuadron(e, esc, P) {
     const t = await a.getTokenDocument({ ...N.aToken({ parent: e, width: 1, height: 1 }, { ...p, h: G.rumbo(p, q) }), actorLink: true, texture: { src: fichaSrc(a) } }, { parent: e });
     await a.update({ "system.vn": 2, "system.alt": 2 }); await e.createEmbeddedDocuments("Token", [t.toObject()]);
   }
+}
+
+/* ============ Bots de PvP ============ */
+/** Escuadrón al azar que cumple las Clases y el Valor de Combate de la Modalidad */
+export function escuadronAzar(mod) {
+  const P = Object.entries(CAZAS).filter(([, c]) => c.vc), M = R.MODALIDADES[mod];
+  for (let i = 0; i < 2000; i++) { const L = []; for (const cl of M.clases) { const op = P.filter(([k, c]) => R.letra(c.clase) === cl && !L.includes(k)); if (op.length) L.push(op[Math.floor(Math.random() * op.length)][0]); } if (!R.validarPvP(L.map(k => CAZAS[k]), mod).errores.length) return L; }
+  return null;
+}
+/** Zonas de despliegue de los mapas PvP, en mm desde la esquina superior izquierda de una mesa de 900 mm */
+const FRANJA = { azul: [180, 360, 540, 720].map(x => [x, 850]), rojo: [720, 540, 360, 180].map(x => [x, 50]) };
+const DESPLIEGUE = { suministros: { azul: [[865, 865], [810, 865], [865, 810], [810, 810]], rojo: [[35, 35], [90, 35], [35, 90], [90, 90]] }, dominio: { azul: [565, 640, 715, 785].map(x => [x, 850]), rojo: [115, 185, 260, 335].map(x => [x, 50]) } };
+export async function desplegarBots(e, bando, claves) {
+  const esc = N.condiciones(e).escenario, m = mesa(e), z = m.lado / 900, P = (DESPLIEGUE[esc] ?? FRANJA)[bando];
+  for (const [i, k] of claves.entries()) { const p = { x: m.x + P[i][0] * z, y: m.y + P[i][1] * z }; await colocar(e, k, { ...p, h: esc === "suministros" ? G.rumbo(p, centro(e)) : bando === "azul" ? 0 : 180, bando, bot: true }); }
+  await N.tarjeta({ titulo: `Bots del bando ${bando}`, sub: claves.map(k => CAZAS[k].nombre).join(", ") });
 }
 
 /* ============ Zonas ============ */

@@ -8,12 +8,15 @@ import * as M from "./mision.mjs";
 import * as A from "./anj.mjs";
 import * as C from "./campania.mjs";
 import { volar, Vuelo } from "./vuelo.mjs";
+import * as Auto from "./autopiloto.mjs";
 import { Panel, panel } from "./panel.mjs";
 const { ID } = N;
 
 Hooks.once("init", () => {
   const aj = (k, name, hint, type, def, extra = {}) => game.settings.register(ID, k, { name, hint, scope: "world", config: true, type, default: def, ...extra });
-  aj("modo", "Modo de juego", "PvE: contra ANJ. PvP: Manual PvP Alpha 1.2 (Iniciativa, sin vista previa de plantillas, sin Eyección, ataque simultáneo).", String, "pve", { choices: { pve: "PvE", pvp: "PvP" }, onChange: () => refrescar() });
+  aj("modo", "Modo de juego", "PvE: contra ANJ. PvP: Manual PvP Alpha 1.2 (Iniciativa, sin vista previa de plantillas, sin Eyección, ataque simultáneo).", String, "pve", { choices: { pve: "PvE", pvp: "PvP" }, onChange: () => { refrescar(); Auto.revisar(); } });
+  aj("anjAuto", "Movimiento automático de los ANJ (PvE)", "Los ANJ se activan solos en su turno, según la secuencia del Reglamento: jugador, ANJ enemigo más cercano y ANJ aliado. También se cambia en el Panel de Misión.", String, "no", { choices: Auto.MODOS, onChange: () => { refrescar(); Auto.revisar(); } });
+  aj("autoPausa", "Pausa entre activaciones automáticas (segundos)", "Tiempo que esperan los ANJ y los bots antes de actuar.", Number, 1, { range: { min: 0, max: 5, step: 0.5 } });
   aj("misilAuto", "Guiado automático de misiles", "El sistema elige la Plantilla de Rumbo de los misiles de los jugadores en vez de preguntar al atacante.", Boolean, false);
   aj("sinDialogo", "Chequeos rápidos", "Tira sin abrir el diálogo de chequeo. No podrás declarar capacidades de un solo uso ni ajustes situacionales.", Boolean, false, { scope: "client" });
   aj("vueloAuto", "Barra de vuelo automática", "Al seleccionar tu caza en la Fase de Movimiento se despliega el abanico de plantillas sobre el mapa.", Boolean, true, { scope: "client" });
@@ -41,12 +44,14 @@ Hooks.on("canvasReady", () => { Vista.preparar(); refrescar(); });
 Hooks.on("canvasTearDown", () => Vuelo.cerrar());
 Hooks.on("updateToken", (d, ch, o) => { for (const t of o.foxTrazos ?? []) Vista.trazo(d.parent, t.ejes, t.color); if (d === Vuelo.ficha && !Vuelo.unica._o) Vuelo.unica.render(); });
 /* La barra de vuelo sigue a la selección: aparece con tu caza listo para mover y se va al soltarlo */
-const autoVuelo = foundry.utils.debounce(() => { const t = canvas.tokens?.controlled ?? []; if (t.length === 1 && N.ajuste("vueloAuto") && N.combate() && !t[0].actor?.system.anj && Vuelo.puede(t[0].document)) volar(t[0].document); else if (!Vuelo.puede(Vuelo.ficha) || !t.some(x => x.document === Vuelo.ficha)) Vuelo.cerrar(); }, 60);
+const autoVuelo = foundry.utils.debounce(() => { const t = canvas.tokens?.controlled ?? []; if (t.length === 1 && N.ajuste("vueloAuto") && N.combate() && !t[0].actor?.system.anj && !N.esBot(t[0].actor) && Vuelo.puede(t[0].document)) volar(t[0].document); else if (!Vuelo.puede(Vuelo.ficha) || !t.some(x => x.document === Vuelo.ficha)) Vuelo.cerrar(); }, 60);
 Hooks.on("controlToken", autoVuelo); Hooks.on("updateCombat", (c, ch) => { if (ch.round !== undefined || ch.flags?.[ID]?.fase) autoVuelo(); });
 Hooks.on("renderTokenHUD", (hud, html) => { const d = hud.object?.document, raiz = html instanceof HTMLElement ? html : html[0]; if (!d || !Vuelo.puede(d)) return; const b = document.createElement("button"); b.type = "button"; b.className = "control-icon"; b.dataset.tooltip = "Volar: abanico de plantillas"; b.innerHTML = `<i class="fa-solid fa-jet-fighter-up" inert></i>`; b.addEventListener("click", () => { hud.close(); volar(d); }); raiz.querySelector(".col.left")?.append(b); });
 Hooks.on("drawToken", t => Vista.distintivos(t));
 Hooks.on("updateActor", (a, ch) => { for (const t of a.getActiveTokens()) Vista.distintivos(t); });
 Hooks.on("updateActor", (a, ch, o, uid) => { if (uid === game.user.id && foundry.utils.hasProperty(ch, "system.bando")) H.cambioBando(a); });
+
+for (const h of ["updateCombat", "createToken", "deleteToken", "updateToken", "updateActor", "canvasReady", "pauseGame"]) Hooks.on(h, Auto.revisar);
 
 /* --- Valores por defecto y límites --- */
 Hooks.on("preCreateActor", (a, datos) => {

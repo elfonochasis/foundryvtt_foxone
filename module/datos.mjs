@@ -14,7 +14,7 @@ const comun = () => ({ bando: new f.StringField({ required: true, initial: "azul
 
 export class CazaData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
-    return { ...comun(), anj: si(), clase: txt("C"), rol: txt(), modelo: txt(), precio: ent(), vc: ent(), vnMax: ent(3, 1, 3), carga: num(0, { min: 0 }),
+    return { ...comun(), anj: si(), bot: si(), clase: txt("C"), rol: txt(), modelo: txt(), precio: ent(), vc: ent(), vnMax: ent(3, 1, 3), carga: num(0, { min: 0 }),
       atributos: mapa(Object.keys(ATR), () => new f.SchemaField({ valor: ent(10, 0, 30), pasivo: ent(0), p: ent(0) })),
       blindaje: recurso(1), fuel: recurso(3), bengalas: recurso(3), chaff: recurso(3),
       vn: ent(2, 1, 3), alt: ent(2, 0, 3), estado: new f.StringField({ required: true, initial: "vuelo", choices: ["vuelo", "perdida", "barrena", "derribado"] }),
@@ -23,7 +23,7 @@ export class CazaData extends foundry.abstract.TypeDataModel {
       capacidades: mapa(Object.keys(CAPACIDADES), () => new f.SchemaField({ tiene: si(), usado: si() })),
       mejoras: lista(new f.StringField()), piloto: txt(), escuadron: txt(), enAMC: si(), inoperativo: si(),
       bombas: lista(new f.SchemaField({ x: num(), y: num(), arma: txt() })),
-      turno: new f.SchemaField({ movido: si(), actuado: si(), pa: ent(), ataques: ent(), categoria: txt(), extraPA: si(), sinPA: si(), sinNaranja: si(), defensa: ent(), avPen: ent(), ews: si(), ewd: si(), ewsd: si(), predestinado: si(), respuesta: txt() }) };
+      turno: new f.SchemaField({ movido: si(), actuado: si(), pa: ent(), ataques: ent(), categoria: txt(), extraPA: si(), sinPA: si(), sinNaranja: si(), defensa: ent(), avPen: ent(), ews: si(), ewd: si(), ewsd: si(), predestinado: si(), respuesta: txt(), enCurso: si() }) };
   }
   prepareDerivedData() {
     for (const s of SISTEMAS) if (s.atr) { const a = this.atributos[s.atr]; a.danado = this.estructura[s.id].n > 0; a.extra = a.danado ? a.p : 0; a.pasivoReal = a.danado ? 0 : a.pasivo; }

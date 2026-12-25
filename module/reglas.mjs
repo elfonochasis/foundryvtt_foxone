@@ -128,6 +128,19 @@ export const derriboEstructural = (previos, sistema, auxiliares) => auxiliares ?
 /* --- PvP: cuántas activaciones seguidas tocan en Fase de Movimiento (Desventaja Numérica) --- */
 export const activacionesSeguidas = (propios, rival, iniciativa) => Math.max(1, iniciativa ? propios - rival + 1 : propios - rival);
 
+/** De quién es el turno en PvP. ini: bando con Iniciativa; hechos y quedan: cazas activados y por activar de cada bando */
+export function turnoPvP({ fase, ini, hechos, quedan }) {
+  const o = ini === "azul" ? "rojo" : "azul"; if (!quedan[ini]) return quedan[o] ? o : null; if (!quedan[o]) return ini;
+  if (fase === "cabina") return hechos[ini] <= hechos[o] ? ini : o;
+  return !(hechos[ini] + hechos[o]) || quedan[ini] >= quedan[o] ? ini : o;                       // con Desventaja Numérica, quien tiene más activa hasta igualar (o quedarse uno por debajo con Iniciativa)
+}
+/** De quién es el turno en PvE (p. 44): un jugador, el ANJ enemigo más cercano y, si lo hay, un ANJ aliado */
+export function turnoPvE({ hechos, quedan }) {
+  for (const b of ["enemigo", "aliado"]) if (quedan[b] && (hechos[b] < hechos.jugador)) return b;
+  if (quedan.jugador) return "jugador";
+  return quedan.enemigo && (hechos.enemigo <= hechos.aliado || !quedan.aliado) ? "enemigo" : quedan.aliado ? "aliado" : null;
+}
+
 /* --- Campaña (cap. 3) --- */
 export const letra = cl => cl[0];
 export const ORDEN = ["C", "B", "A", "S"];

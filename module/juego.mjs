@@ -87,10 +87,10 @@ export async function perderAlt(d, n) {
 }
 
 /** Desplaza la peana por fracciones; los misiles que persiguen a este Activo se mueven a la vez (p. 24-25) */
-export async function mover(d, { tpl, lado = 1, giro = 0, datos = {}, nota = "", fr = 3, actualizar = null }) {
+export const mover = conCierre(async function (d, { tpl, lado = 1, giro = 0, datos = {}, nota = "", fr = 3, actualizar = null }) {
   const p0 = { ...N.pieza(d), h: N.pieza(d).h + giro }, ejes = G.eje(p0, tpl, lado).slice(0, fr), pos = G.poses(p0, tpl, lado).slice(0, fr);
   Vista.borrar();
-  await poner(d, { ...datos, "system.turno.movido": true });
+  await poner(d, { ...datos, "system.turno.movido": true, ...(d.actor.type === "caza" ? { "system.turno.enCurso": true } : {}) });
   if (giro) await N.escribir(d, { rotation: N.aToken(d, p0).rotation });
   const sigue = N.misiles(d.parent).filter(m => N.misilDe(m).objetivo === d.uuid && !N.misilDe(m).movido), planes = [];
   for (const m of sigue) { const pl = await planMisil(m, ejes, pos.at(-1)); if (pl) planes.push(pl); }
@@ -100,7 +100,7 @@ export async function mover(d, { tpl, lado = 1, giro = 0, datos = {}, nota = "",
   for (const pl of planes) await cerrarMisil(pl, d);
   if (d.actor.type === "caza" && T(d).estado !== "derribado") { await colisiones(d); await soltarBombas(d, ejes); }
   return actualizar?.();
-}
+});
 
 /** Mueve a la vez varias fichas por la curva. El trazo viaja en la primera actualización, así lo ve toda la mesa. */
 async function recorrer(L, trazos) {
@@ -148,7 +148,7 @@ async function soltarBombas(d, ejes) {
   else {
     if (!blancos.length) return;
     const op = blancos.map((x, i) => `<option value="${i}">Sobre ${N.esc(nombre(x.o))}</option>`).join("") + [1, 2, 3].map(i => `<option value="f${i}">Final de la fracción ${i}</option>`).join("");
-    const r = await N.pedir(d.actor, { titulo: "Bombardeo", html: `<p>Has sobrevolado ${blancos.length === 1 ? "un blanco" : `${blancos.length} blancos`}. Soltar bombas gasta 1 PA de la próxima Fase de Cabina.</p><label class="campo">Arma <select name="arma">${b.map(i => `<option value="${i.id}">${N.esc(i.name)} (${i.system.quedan})</option>`).join("")}</select></label><label class="campo">Primera bomba <select name="p1">${op}</select></label><label class="campo">Segunda bomba <select name="p2"><option value="">No soltar</option>${op}</select></label>`, opciones: [{ id: "si", nombre: "Soltar bombas", icono: "fa-solid fa-bomb" }, { id: "no", nombre: "No bombardear", icono: "fa-solid fa-xmark" }] });
+    const r = await N.pedir(d.actor, { titulo: "Bombardeo", bot: { id: "si", arma: b[0].id, p1: "0" }, html: `<p>Has sobrevolado ${blancos.length === 1 ? "un blanco" : `${blancos.length} blancos`}. Soltar bombas gasta 1 PA de la próxima Fase de Cabina.</p><label class="campo">Arma <select name="arma">${b.map(i => `<option value="${i.id}">${N.esc(i.name)} (${i.system.quedan})</option>`).join("")}</select></label><label class="campo">Primera bomba <select name="p1">${op}</select></label><label class="campo">Segunda bomba <select name="p2"><option value="">No soltar</option>${op}</select></label>`, opciones: [{ id: "si", nombre: "Soltar bombas", icono: "fa-solid fa-bomb" }, { id: "no", nombre: "No bombardear", icono: "fa-solid fa-xmark" }] });
     if (r?.id !== "si") return;
     arma = d.actor.items.get(r.arma); puntos = [r.p1, r.p2].filter(Boolean).map(v => v[0] === "f" ? ejes[Math.min(ejes.length, +v[1]) - 1].at(-1) : blancos[+v].q).slice(0, arma.system.quedan);
   }
@@ -188,9 +188,11 @@ function puedeActuar(d, ataque = null) {
   if (ataque && t.ataques && !(ataque === "bvr" && t.categoria === "bvr" && t.ataques < 2)) return N.aviso("Solo puedes emplear 1 PA para atacar (2 con misiles de Medio y Largo Alcance).");
   return true;
 }
+/** turno.enCurso avisa al piloto automático de que la acción aún se está resolviendo (diálogos, misiles, bombas) */
+function conCierre(fn) { return async (d, ...a) => { try { return await fn(d, ...a); } finally { if (d?.actor?.type === "caza" && T(d).turno.enCurso) await poner(d, { "system.turno.enCurso": false }); } }; }
 async function gastar(d, ataque = null, n = 1) {
   const t = T(d).turno, x = { "system.turno.pa": t.pa + n };
-  if (ataque) { x["system.turno.ataques"] = t.ataques + n; x["system.turno.categoria"] = ataque; x["system.turno.respuesta"] = ""; }
+  if (ataque) { x["system.turno.enCurso"] = true; x["system.turno.ataques"] = t.ataques + n; x["system.turno.categoria"] = ataque; x["system.turno.respuesta"] = ""; }
   if (T(d).paQuedan - n <= 0) x["system.turno.actuado"] = true;
   await poner(d, x);
 }
@@ -206,7 +208,7 @@ async function contramedidas(o, tipo, { misil = true, semiactivo = false, motivo
   else if (s.estructura.contramedidas.roto) return [];
   else if (s.anj) n = misil && s.rasgos.includes("huidizo") ? 2 : 1;
   else if (s[tipo].value > 0) {
-    const r = await N.pedir(a, { titulo: tipo === "chaff" ? "Lanzar Chaff" : "Lanzar Bengalas", icono: "fa-solid fa-burst", html: `<p>${N.esc(motivo)}</p><label class="campo">Unidades <input type="number" name="n" min="0" max="${s[tipo].value}" value="1" autofocus></label><p class="pista">Quedan ${s[tipo].value}. Cada una suma 1d6 al Penalizador del rival.</p>`, opciones: [{ id: "si", nombre: "Lanzar", icono: "fa-solid fa-burst" }, { id: "no", nombre: "No usar", icono: "fa-solid fa-xmark" }] });
+    const r = await N.pedir(a, { titulo: tipo === "chaff" ? "Lanzar Chaff" : "Lanzar Bengalas", icono: "fa-solid fa-burst", bot: { id: "si", n: 1 }, html: `<p>${N.esc(motivo)}</p><label class="campo">Unidades <input type="number" name="n" min="0" max="${s[tipo].value}" value="1" autofocus></label><p class="pista">Quedan ${s[tipo].value}. Cada una suma 1d6 al Penalizador del rival.</p>`, opciones: [{ id: "si", nombre: "Lanzar", icono: "fa-solid fa-burst" }, { id: "no", nombre: "No usar", icono: "fa-solid fa-xmark" }] });
     n = r?.id === "si" ? Math.max(0, Math.min(s[tipo].value, +r.n || 0)) : 0;
   }
   if (!n) return [];
@@ -214,7 +216,7 @@ async function contramedidas(o, tipo, { misil = true, semiactivo = false, motivo
   await N.tarjeta({ actor: a, titulo: tipo === "chaff" ? "Chaff" : "Bengalas", sub: `${n} ${n === 1 ? "unidad" : "unidades"}: ${t.caras.join(", ")}`, dado: t.total, rolls: [t.roll] });
   if (jug) {
     const e = N.talento(a, "esquiva");
-    if (e && await N.confirmar(a, "Esquiva", `<p>Las Contramedidas suman ${t.total}. ¿Repetir la tirada con el talento Esquiva?</p>`, "Repetir", "Mantener")) { await N.escribir(e, { "system.talentoUsado": true }); t = await N.dados(`${n}d6`); await N.tarjeta({ actor: a, titulo: "Esquiva", sub: t.caras.join(", "), dado: t.total, rolls: [t.roll] }); }
+    if (e && !(N.esBot(a) && t.total > 3 * n) && await N.confirmar(a, "Esquiva", `<p>Las Contramedidas suman ${t.total}. ¿Repetir la tirada con el talento Esquiva?</p>`, "Repetir", "Mantener")) { await N.escribir(e, { "system.talentoUsado": true }); t = await N.dados(`${n}d6`); await N.tarjeta({ actor: a, titulo: "Esquiva", sub: t.caras.join(", "), dado: t.total, rolls: [t.roll] }); }
     const gasto = N.insignia(a, "superviviente") ? t.caras.filter(c => c !== 1).length : n;
     await N.escribir(a, { [`system.${tipo}.value`]: s[tipo].value - gasto });
   }
@@ -308,7 +310,7 @@ function penalizadores(d, arma, o, larga) {
   return [...R.modDisparo({ g: arma.g, larga, escena: N.condiciones(d.parent), tirador: { turbulencias: zd.turbulencias, tierra: T(d).alt === 0 }, blanco: { vn: s.vn, alt: s.alt, cobertura: zo.cobertura || (N.condiciones(d.parent).arena === "leve" && s.alt === 0), nubes: zo.nubes, furtivo: o.actor.type === "caza" && s.capacidades.furtivo.tiene } }),
     ...(t.defensa ? [{ t: "Maniobra evasiva del blanco", v: t.defensa }] : []), ...(misil && t.ewsd ? [{ t: "POD EWSD", v: 3 }] : []), ...(misil && N.insignia(o.actor, "bailarin") ? [{ t: "Insignia Bailarín", v: 1 }] : [])];
 }
-export async function atacar(d, item, o) {
+export const atacar = conCierre(async function (d, item, o) {
   const arma = item.system, cat = arma.categoria, auto = esAuto(d.actor);
   if (cat === "pod") return guerraElectronica(d, arma.pod, o);
   if (cat === "bomba") return N.aviso("Las bombas guiadas se sueltan al sobrevolar el blanco en la Fase de Movimiento.");
@@ -323,7 +325,7 @@ export async function atacar(d, item, o) {
   if (cat === "bvr") return lanzarMisil(d, item, o);
   if (N.pvp() && o.actor.type === "caza" && !T(o).turno.actuado && G.distanciaFrontal(N.pieza(d), N.pieza(o)) <= G.PULGADAS.MISIL) { await poner(o, { "system.turno.respuesta": d.uuid }); await N.tarjeta({ actor: o.actor, titulo: "Ataque simultáneo", sub: `${nombre(o)} puede responder al ataque de ${nombre(d)} si se dan las condiciones, aunque le Derriben.` }); }
   return resolver(d, { ...arma, nombre: item.name, categoria: cat }, o, s.pen);
-}
+});
 /** Resolución de Ataques (p. 25-26) */
 async function resolver(d, arma, o, pen) {
   const a = d.actor, auto = esAuto(a), misil = arma.tipo !== "canon", cat = arma.categoria;

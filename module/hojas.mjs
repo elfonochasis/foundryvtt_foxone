@@ -33,6 +33,7 @@ export class HojaCaza extends HojaActor {
     elegir: function (e, t) { const p = this.plan = { vn: this.plan?.vn ?? this.navegacion().vn, alt: this.plan?.alt ?? this.actor.system.alt, tpl: t.dataset.tpl, lado: +t.dataset.lado, especial: t.dataset.especial }; if (this.ficha && !N.pvp()) this.previsualizar(p); this.render(); },
     ejecutar: act(async function (d) { const p = this.plan; if (!p?.tpl && !p?.especial) return; if (p.especial) await J.maniobraEspecial(d, p.especial); else await J.maniobrar(d, p); if (d.actor.system.turno.movido || !N.combate()) this.plan = null; }),
     volar: function () { const d = this.ficha; if (!d) return N.aviso("Coloca la ficha en la escena para volar sobre el mapa."); if (volar(d)) this.minimize(); },
+    bot: function () { return this.actor.update({ "system.bot": !this.actor.system.bot }); },
     recuperar: act((d, t) => J.recuperar(d, t.dataset.fuel === "1")), cono: function () { const d = this.ficha; if (d) Vista.cono(d, G.PULGADAS.MISIL, 4000); },
     fijar: act(d => { const o = objetivo(); return o?.actor ? J.fijar(d, o) : N.aviso("Marca un blanco (tecla T sobre la ficha enemiga)."); }), soltar: function (e, t) { return J.soltarBlanco(this.actor, t.dataset.uuid); },
     buscar: act(d => J.buscar(d)), radar: act(d => J.conmutarRadar(d)), eyectar: act(d => J.eyectar(d)), radio: act(d => J.ordenRadio(d, objetivo())), terminar: act(d => J.terminar(d)), bombas: act(d => J.resolverBombas(d)),

@@ -23,6 +23,16 @@ Mayús+C muestra el Cono de Ataque de la ficha seleccionada. Las armas se pueden
 
 Con jugadores conectados hace falta un Director activo: aplica los cambios sobre fichas ajenas (daño, misiles). Las decisiones del rival (Contramedidas, talentos) se piden por consulta entre usuarios, así que los jugadores necesitan el permiso de Foundry para consultar a otros usuarios.
 
+## Enemigos automáticos y bots
+
+**PvE.** En el Panel de Misión, el selector «ANJ» decide cómo se activan los Activos No Jugadores: «A mano» (con el botón «Activar ANJ», como hasta ahora), «Solo movimiento» o «Movimiento y cabina». En los modos automáticos se sigue la secuencia del Reglamento (p. 44): cuando un jugador termina su activación actúa el ANJ enemigo más cercano y, si lo hay, un ANJ aliado. Cuando ya no quedan jugadores por activar, actúan los demás.
+
+**PvP.** «Añadir bots» despliega un Escuadrón de 4 cazas que cumple la Modalidad elegida, al azar o a tu gusto, en la zona que marca el Escenario. También puedes convertir cualquier caza en bot, o devolverle el control a un jugador, con el botón «Bot» de su Hoja. Los bots actúan en el turno de su bando según la Iniciativa y la Desventaja Numérica, y responden a los ataques simultáneos.
+
+Los Manuales no incluyen una inteligencia artificial para PvP. Los bots deciden con los Patrones de Comportamiento de los ANJ (cap. 2) y, además, atacan a cualquier enemigo a tiro, como dicta el rasgo Oportunista, y a los Globos y Marcadores de Zona del Escenario. A efectos de reglas son Activos Jugadores: gastan Fuel, armas y Contramedidas y causan Daño Crítico. No usan PODs, Maniobras Especiales ni Capacidades de un solo uso. Si un bando mezcla personas y bots, los bots se activan antes.
+
+El automatismo trabaja en el equipo del Director, que debe tener abierta la escena del combate. Pausar la partida lo detiene. El cambio de Fase sigue siendo del Director. En la Fase de Cabina el turno pasa al rival cuando gastas todos los PA o pulsas «Terminar activación».
+
 ## Escala
 
 Una casilla de la escena equivale a la peana de 20 mm. Las plantillas se midieron sobre el PDF oficial de Herramientas de Juego: 4, 6, 8 y 12 pulgadas para VN 1, 2, 3 y Misil. El morro de la ficha mira hacia arriba con rotación 0.

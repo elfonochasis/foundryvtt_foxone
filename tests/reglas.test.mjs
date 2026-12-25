@@ -28,3 +28,14 @@ test("trayecto: cada fracción acaba en su pose reglamentaria y avanza sin salto
     T.forEach((L, f) => { assert.deepEqual(L.at(-1), fin[f]); for (const q of L) { assert.ok(G.dist(a, q) < 50, `${vn} ${t.id}: ${G.dist(a, q)}`); a = q; } });
   }
 });
+const orden = (fase, ini, azul, rojo) => { const hechos = { azul: 0, rojo: 0 }, quedan = { azul, rojo }; let s = "", b; while ((b = R.turnoPvP({ fase, ini, hechos, quedan }))) { s += b[0]; hechos[b]++; quedan[b]--; } return s; };
+test("PvP: Iniciativa y Desventaja Numérica (ejemplo del manual, p. 4)", () => {
+  assert.equal(orden("movimiento", "rojo", 2, 4), "rrrara");            // rojo activa 3, queda con 1 frente a 2
+  assert.equal(orden("movimiento", "azul", 2, 4), "arrrar");            // sin Iniciativa: activa hasta igualar
+  assert.equal(orden("movimiento", "azul", 4, 4), "arararar");
+  assert.equal(orden("cabina", "rojo", 2, 4), "rararr");
+});
+test("PvE: jugador, ANJ enemigo, ANJ aliado (p. 44)", () => {
+  const hechos = { jugador: 0, enemigo: 0, aliado: 0 }, quedan = { jugador: 2, enemigo: 4, aliado: 1 }; let s = "", b;
+  while ((b = R.turnoPvE({ hechos, quedan }))) { s += b[0]; hechos[b]++; quedan[b]--; } assert.equal(s, "jeajeee");
+});

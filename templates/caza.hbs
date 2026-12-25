@@ -6,7 +6,7 @@
 </header>
 <nav class="mandos" aria-label="Opciones de la hoja">
   <div class="bandos" role="group" aria-label="Bando">{{#each bandos}}<button type="button" data-action="bando" data-bando="{{b}}" class="bando-{{b}}" aria-pressed="{{activo}}">{{#if (fox-eq b "azul")}}Azul{{else}}Rojo{{/if}}</button>{{/each}}</div>
-  {{#if s.anj}}<button type="button" class="boton" data-action="anj">{{fox-gi "auxiliares"}} Activar ANJ</button>{{/if}}
+  {{#if s.anj}}<button type="button" class="boton" data-action="anj">{{fox-gi "auxiliares"}} Activar ANJ</button>{{else if pvp}}<button type="button" class="boton" data-action="bot" aria-pressed="{{s.bot}}" data-tooltip="Este caza juega solo en el turno de su bando">{{fox-gi "auxiliares"}} Bot</button>{{/if}}
   <span class="hueco"></span>
   <button type="button" class="boton" data-action="configurar">{{fox-gi "armas"}} Armamento</button>
   <button type="button" class="boton" data-action="reponer">{{fox-gi "fuel"}} Reponer</button>

@@ -34,7 +34,7 @@ export function pronostico(actor, ks, pen = [], bono = 0, mas = [], opt = {}) {
  * @returns {Promise<null|{exito, fallos, critico, natural}>} null si el jugador cancela.
  * repetir: [{ nombre, si: () => bool, pagar: async () => {} }]; sinPasivo: el Cañón sin blanco fijado no aplica el Bonificador Pasivo.
  */
-export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [], especial = false, repetir = [], auto = esAuto(actor), sinPasivo = false, dinamismo = false, extra = "" }) {
+export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [], especial = false, repetir = [], auto = esAuto(actor) || N.esBot(actor), sinPasivo = false, dinamismo = false, extra = "" }) {
   const g = generales(actor, ks, { especial }); pen = [...pen, ...g.pen]; mas = [...mas, ...g.mas];
   const at = atributos(actor, ks, suma(bono)).map(a => sinPasivo ? { ...a, pasivo: 0 } : a);
   let doble = [], din = null;
@@ -71,7 +71,7 @@ export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [
     if (res.exito) return res;
     const op = repetir.filter((o, i) => !usadas.has(i) && o.si());
     if (!op.length) return res;
-    const el = await N.pedir(actor, { titulo: "Chequeo fallido", html: `<p>${N.esc(actor.name)} ha sacado un ${natural}. Puedes repetir la tirada.</p>`, opciones: [...op.map(o => ({ id: String(repetir.indexOf(o)), nombre: o.nombre, icono: "fa-solid fa-rotate" })), { id: "no", nombre: "Aceptar el fallo", icono: "fa-solid fa-xmark" }] });
+    const el = await N.pedir(actor, { titulo: "Chequeo fallido", bot: { id: String(repetir.indexOf(op[0])) }, html: `<p>${N.esc(actor.name)} ha sacado un ${natural}. Puedes repetir la tirada.</p>`, opciones: [...op.map(o => ({ id: String(repetir.indexOf(o)), nombre: o.nombre, icono: "fa-solid fa-rotate" })), { id: "no", nombre: "Aceptar el fallo", icono: "fa-solid fa-xmark" }] });
     if (!el || el.id === "no") return res;
     usadas.add(+el.id); await repetir[+el.id].pagar();
   }
