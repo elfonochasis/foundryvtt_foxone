@@ -1,13 +1,14 @@
 <div class="barra">
-  <header><strong>{{nombre}}</strong>{{#if descontrol}}<span class="alerta">{{descontrol}}</span>{{else}}<span>Fuel {{fuel}}</span>{{/if}}{{#if alerta}}<span class="alerta larga" title="{{alerta}}">{{alerta}}</span>{{/if}}<span class="hueco"></span>{{#unless descontrol}}<button type="button" class="tecla" data-action="especiales" aria-pressed="{{verEspeciales}}">Maniobras Especiales</button>{{/unless}}<button type="button" class="tecla cerrar" data-action="cerrar" aria-label="Cerrar la barra de vuelo"><i class="fa-solid fa-xmark" inert></i></button></header>
+  <header><strong>{{nombre}}</strong>{{#if descontrol}}<span class="alerta">{{descontrol}}</span>{{else}}<span>Fuel {{fuel}}</span>{{/if}}{{#if alerta}}<span class="alerta larga" title="{{alerta}}">{{alerta}}</span>{{/if}}<span class="hueco"></span>{{#if predestinado}}<button type="button" class="tecla" data-action="predestinado" data-tooltip="+3 de Bonificador Pasivo en todos los Atributos esta Ronda. Un solo uso por Misión.">Predestinado (+3)</button>{{/if}}<button type="button" class="tecla cerrar" data-action="cerrar" aria-label="Cerrar la barra de vuelo"><i class="fa-solid fa-xmark" inert></i></button></header>
   {{#if descontrol}}
   <div class="cuerpo"><p>{{consejo}}</p><button type="button" class="ejecutar" data-action="recuperar">Recuperar control</button><button type="button" class="tecla" data-action="recuperar" data-fuel="1" {{#unless fuel}}disabled{{/unless}}>{{conFuel}}</button></div>
   {{else}}
   <div class="cuerpo">
-    <div class="dial" role="group" aria-label="Velocidad de Navegación"><span>VN</span>{{#each vns}}<button type="button" data-action="vn" data-v="{{v}}" class="{{#if real}}real{{/if}}" aria-pressed="{{sel}}" {{#unless ok}}disabled{{/unless}}>{{v}}</button>{{/each}}</div>
-    {{#if verEspeciales}}<div class="especiales">{{#each especiales}}<button type="button" class="tecla" data-action="elegir" data-especial="{{k}}" aria-pressed="{{activo}}" {{#unless ok}}disabled{{/unless}}><b>{{nombre}}</b><small>{{#if ok}}{{prob}} %, 1 Fuel{{else}}{{req}}{{/if}}</small></button>{{/each}}</div>{{else}}{{> "systems/fox-one/templates/giros.hbs"}}{{/if}}
+    <div class="dial" role="group" aria-label="Velocidad de Navegación"><span>VN</span>{{#each vns}}<button type="button" data-action="vn" data-v="{{v}}" class="{{#if real}}real{{/if}}" aria-pressed="{{sel}}" {{#unless ok}}disabled{{/unless}}>{{v}}{{#if posc}}<sup>1 Fuel</sup>{{/if}}</button>{{/each}}</div>
+    {{> "systems/fox-one/templates/giros.hbs"}}
     <div class="dial alt" role="group" aria-label="Altitud"><span>Alt</span>{{#each alts}}<button type="button" data-action="alt" data-v="{{v}}" class="{{#if real}}real{{/if}}" aria-pressed="{{sel}}" {{#unless ok}}disabled{{/unless}}>{{v}}</button>{{/each}}</div>
   </div>
+  <div class="cuerpo extra" role="group" aria-label="Maniobras Especiales"><span>Maniobras Especiales</span>{{#each especiales}}<button type="button" class="tecla" data-action="elegir" data-especial="{{k}}" aria-pressed="{{activo}}" {{#unless ok}}disabled{{/unless}}>{{nombre}} <i>{{#if ok}}{{prob}} %{{else}}{{req}}{{/if}}</i></button>{{/each}}</div>
   <footer><div class="parte" aria-live="polite"><p>{{{resumen}}}</p>{{#if avisos.length}}<ul>{{#each avisos}}<li class="{{tono}}">{{t}}</li>{{/each}}</ul>{{/if}}</div><button type="button" class="ejecutar" data-action="ejecutar" {{#unless listo}}disabled{{/unless}}>Volar</button></footer>
   {{/if}}
 </div>

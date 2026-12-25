@@ -4,7 +4,7 @@ import * as R from "./reglas.mjs";
 import * as N from "./nucleo.mjs";
 import * as J from "./juego.mjs";
 import * as Vista from "./lienzo.mjs";
-import { pronostico } from "./chequeo.mjs";
+import { ayudas, pronostico } from "./chequeo.mjs";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const sigla = k => k[0].toUpperCase() + k[1], NOMBRE = { recta: "Recta", suave: "Suave", media: "Media", cerrada: "Cerrada", naranja: "Naranja", roja: "Roja" };
 const GIRO = { spartida: 180, immelmann: 180 };
@@ -17,7 +17,7 @@ export function listaGiros(actor, vn, alt, { viento = 0, sel = {}, peligroso = (
       prob: q.atr.length ? pronostico(actor, q.atr, q.pen, 0, actor.system.rasgos.includes("experto") ? [{ v: 2 }] : []) : null, activo: sel.tpl === t.id && sel.lado === lado };
   });
 }
-export const listaEspeciales = (actor, { viento = 0, sel = {} } = {}) => { const s = actor.system; return Object.entries(R.ESPECIALES).map(([k, e]) => ({ k, ...e, ok: e.vn.includes(s.vn) && e.alt.includes(s.alt) && (s.fuel.value > 0 || s.anj) && s.estado === "vuelo", req: `VN ${e.vn.join("/")}, Alt ${e.alt.join("/")}`, prob: pronostico(actor, e.atr, [{ v: 8 + viento }], 0, [], { especial: true }), activo: sel.especial === k })); };
+export const listaEspeciales = (actor, { viento = 0, sel = {} } = {}) => { const s = actor.system; return Object.entries(R.ESPECIALES).map(([k, e]) => ({ k, ...e, ok: e.vn.includes(s.vn) && e.alt.includes(s.alt) && (s.fuel.value > 0 || s.anj) && s.estado === "vuelo", req: e.vn.includes(s.vn) && e.alt.includes(s.alt) ? "sin Fuel" : `VN ${e.vn.join("/")}${e.alt.length < 3 ? `, Alt ${e.alt.join("/")}` : ""}`, prob: pronostico(actor, e.atr, [{ v: 8 + viento }], 0, [], { especial: true }), activo: sel.especial === k })); };
 /** Tabla 1 en una frase, atributo por atributo */
 export function siFalla({ vn, chequeo, peligroso }) {
   const T = chequeo.atr.map(k => { const f = R.falloGiro({ vn, fallos: [k], giro: chequeo.giro, peligroso }); return `${sigla(k)}: ${[f.virajeAnterior && "viraje anterior", f.vn && "-1 VN", f.dano && `${f.dano} de Daño`].filter(Boolean).join(" y ")}`; });
@@ -55,12 +55,12 @@ export class Barra extends HandlebarsApplicationMixin(ApplicationV2) {
 }
 export class Vuelo extends Barra {
   static DEFAULT_OPTIONS = { id: "fox-vuelo", actions: {
-    vn: function (e, t) { this.plan = { vn: +t.dataset.v, alt: this.plan.alt }; this._nuevo = true; this.render(); }, alt: function (e, t) { this.plan.alt = +t.dataset.v; this.render(); },
-    elegir: function (e, t) { return this.elegir(t.dataset.especial ?? `${t.dataset.tpl}:${t.dataset.lado}`); }, especiales: function () { this.especiales = !this.especiales; this._nuevo = true; this.plan = { vn: this.ficha.actor.system.vn, alt: this.ficha.actor.system.alt }; this.render(); },
+    vn: function (e, t) { this.plan = { vn: +t.dataset.v, alt: this.plan.alt }; this._nuevo = true; this.render(); }, alt: function (e, t) { const { vn, tpl, lado } = this.plan; this.plan = { vn, alt: +t.dataset.v, tpl, lado }; this.render(); },
+    elegir: function (e, t) { return this.elegir(t.dataset.especial ?? `${t.dataset.tpl}:${t.dataset.lado}`); }, predestinado: function () { return this.hacer(() => J.predestinado(this.ficha)); },
     ejecutar: function () { return this.ejecutar(); }, recuperar: function (e, t) { return this.hacer(() => J.recuperar(this.ficha, t.dataset.fuel === "1")); } } };
   static PARTS = { barra: { template: `systems/${N.ID}/templates/vuelo.hbs`, templates: [`systems/${N.ID}/templates/giros.hbs`] } };
   static puede(d) { const s = d?.actor?.system; return !!s && d.actor.type === "caza" && d.actor.isOwner && !s.turno.movido && s.estado !== "derribado" && N.enFase("movimiento"); }
-  reiniciar() { const s = this.ficha.actor.system; this.plan = { vn: s.vn, alt: s.alt }; this.especiales = false; this._nuevo = true; }
+  reiniciar() { const s = this.ficha.actor.system; this.plan = { vn: s.vn, alt: s.alt }; this._nuevo = true; }
   /** Opciones válidas del momento; ajusta el plan si la VN o la Alt han dejado de estar disponibles */
   calcular() {
     const d = this.ficha, a = d.actor, s = a.system, op = J.opcionesNavegacion(a), P = this.plan, cerca = (v, L) => L.includes(v) ? v : L.reduce((m, x) => Math.abs(x - v) < Math.abs(m - v) ? x : m); P.vn = cerca(P.vn, op.vn); P.alt = cerca(P.alt, op.alt);
@@ -74,20 +74,20 @@ export class Vuelo extends Barra {
   informe(id) {
     const x = this.trazado(id), P = this.plan; if (!x) return { resumen: N.pvp() ? "Elige una plantilla. En PvP elegirla es declararla: no se puede medir." : "Pasa el ratón por el abanico y haz clic en la posición final.", avisos: [] };
     const posc = !x.e && J.opcionesNavegacion(this.ficha.actor).posc(P.vn) ? " Gasta 1 Fuel (Poscombustión)." : "";
-    const resumen = x.e ? `<b>${x.e.nombre}</b> ${x.e.prob} %, chequeo de ${x.e.atr.map(sigla).join(", ")}. ${x.e.exito} Si falla: ${x.e.fallo}` : `<b>${x.g.nombre}</b>${x.g.atr ? ` ${x.g.prob} %, chequeo de ${x.g.atr}. ${siFalla({ vn: P.vn, chequeo: x.g.chequeo, peligroso: x.g.peligroso })}` : ". No exige chequeo."}${posc}`;
+    const resumen = x.e ? `<b>${x.e.nombre}</b> ${x.e.prob} %, chequeo de ${x.e.atr.map(sigla).join(", ")}. Gasta 1 Fuel. ${x.e.exito} Si falla: ${x.e.fallo}${ayudas(this.ficha.actor, x.e.atr, { especial: true })}` : `<b>${x.g.nombre}</b>${x.g.atr ? ` ${x.g.prob} %, chequeo de ${x.g.atr}. ${siFalla({ vn: P.vn, chequeo: x.g.chequeo, peligroso: x.g.peligroso })}${ayudas(this.ficha.actor, x.g.chequeo.atr)}` : ". No exige chequeo."}${posc}`;
     return { resumen, avisos: N.pvp() ? [] : parte(this.ficha, x, this.impacto) };
   }
   async _prepareContext() {
-    const { s, op } = this.calcular(), P = this.plan, perdida = s.estado === "perdida", descontrol = s.estado === "vuelo" ? "" : perdida ? "Pérdida" : "Barrena", id = this.elegido, marca = (L, c, r) => L.map(v => ({ v, ok: op[c].includes(v) && !this.especiales, sel: v === P[c], real: v === r }));
-    return { nombre: this.ficha.name, alerta: alerta(this.ficha), fuel: s.fuel.value, descontrol, consejo: perdida ? "Chequeo de Maniobra y Velocidad. Si falla, desciende 1 Alt." : "Chequeo de Velocidad, Maniobra y Tasa de Ascenso con Penalizador de 4. Si falla, desciende 1 Alt.", conFuel: perdida ? "Salir con 1 Fuel" : "Gastar 1 Fuel (+3)", vns: marca([1, 2, 3], "vn", s.vn), alts: marca([3, 2, 1], "alt", s.alt), giros: this.giros, especiales: this.esp, verEspeciales: this.especiales, listo: !!id, ...(descontrol ? {} : this.informe(id)) };
+    const { s, op } = this.calcular(), P = this.plan, perdida = s.estado === "perdida", descontrol = s.estado === "vuelo" ? "" : perdida ? "Pérdida" : "Barrena", id = this.elegido, marca = (L, c, r) => L.map(v => ({ v, ok: op[c].includes(v), posc: c === "vn" && op.vn.includes(v) && op.posc(v), sel: v === P[c], real: v === r }));
+    return { nombre: this.ficha.name, alerta: alerta(this.ficha), fuel: s.fuel.value, descontrol, consejo: perdida ? "Chequeo de Maniobra y Velocidad. Si falla, desciende 1 Alt." : "Chequeo de Velocidad, Maniobra y Tasa de Ascenso con Penalizador de 4. Si falla, desciende 1 Alt.", conFuel: perdida ? "Salir con 1 Fuel" : "Gastar 1 Fuel (+3)", vns: marca([1, 2, 3], "vn", s.vn), alts: marca([3, 2, 1], "alt", s.alt), giros: this.giros, especiales: this.esp, predestinado: !!N.talento(this.ficha.actor, "predestinado"), listo: !!id, ...(descontrol ? {} : this.informe(id)) };
   }
   async _onRender(c, o) {
     await super._onRender(c, o); if (!this.vigente()) return; if (c.descontrol) return Vista.cerrarAbanico();
     for (const b of this.element.querySelectorAll("[data-action=elegir]:not(:disabled)")) { const id = b.dataset.especial ?? `${b.dataset.tpl}:${b.dataset.lado}`; b.addEventListener("pointerenter", () => this.senalar(id)); b.addEventListener("pointerleave", () => this.senalar(null)); b.addEventListener("focus", () => this.senalar(id)); b.addEventListener("blur", () => this.senalar(null)); }
-    const p = N.pieza(this.ficha), ids = this.especiales ? this.esp.filter(e => e.ok).map(e => e.k) : this.giros.map(g => g.id);
+    const p = N.pieza(this.ficha), ids = this.plan.especial ? [this.plan.especial] : this.giros.map(g => g.id);
     this.encuadrar(ids.map(i => this.trazado(i)).map(t => G.poses({ ...p, h: p.h + (t.giro ?? 0) }, t.tpl, t.lado)[2]));
     if (N.pvp()) return;
-    if (this.especiales) Vista.cerrarAbanico(); else Vista.abrirAbanico(this.ficha, this.giros.filter(g => !g.bloqueada).map(g => ({ id: g.id, tpl: g.plantilla, lado: g.lado, prob: g.prob, misil: g.misil })), { alSenalar: id => this.senalar(id), alElegir: id => id === this.elegido ? this.ejecutar() : this.elegir(id) });
+    Vista.abrirAbanico(this.ficha, this.giros.filter(g => !g.bloqueada).map(g => ({ id: g.id, tpl: g.plantilla, lado: g.lado, prob: g.prob, misil: g.misil })), { alSenalar: id => this.senalar(id), alElegir: id => id === this.elegido ? this.ejecutar() : this.elegir(id) });
     Vista.destacar(this.ficha, this.elegido, this.trazado(this.elegido));
   }
   /** Resalta sin redibujar la barra, para que responda al instante */
@@ -97,6 +97,6 @@ export class Vuelo extends Barra {
     this.element?.querySelectorAll("[data-action=elegir]").forEach(b => b.classList.toggle("senalado", !!id && (b.dataset.especial ?? `${b.dataset.tpl}:${b.dataset.lado}`) === id));
     if (!N.pvp()) Vista.destacar(this.ficha, v, this.trazado(v));
   }
-  elegir(id) { const g = this.giros.find(x => x.id === id), { vn, alt } = this.plan; this.plan = g ? { vn, alt, tpl: g.tpl, lado: g.lado } : { vn, alt, especial: id }; return this.render(); }
+  elegir(id) { const g = this.giros.find(x => x.id === id), { vn, alt } = this.plan; this.plan = g ? { vn, alt, tpl: g.tpl, lado: g.lado } : { vn, alt, especial: id }; this._nuevo = !g; return this.render(); }
   ejecutar() { const P = this.plan; if (!this.elegido) return; return this.hacer(() => P.especial ? J.maniobraEspecial(this.ficha, P.especial) : J.maniobrar(this.ficha, P)); }
 }

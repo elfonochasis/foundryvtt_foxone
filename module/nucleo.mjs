@@ -16,6 +16,7 @@ const OPS = {
     await d.update(datos, op ?? {}); return true;
   },
   misil: async ({ escena, datos }) => { if (!datos?.flags?.[ID]?.misil) throw new Error("Operación no permitida"); const [t] = await game.scenes.get(escena).createEmbeddedDocuments("Token", [datos]); return t.uuid; },
+  localizar: async ({ escena, dato: { caza, x, y, nombre } }) => { const e = game.scenes.get(escena); await e.setFlag(ID, "localizados", [...e.getFlag(ID, "localizados") ?? [], { caza, x, y, nombre }]); return true; },
   retirar: async ({ uuid }) => { const d = await fromUuid(uuid); if (d?.getFlag?.(ID, "misil")) await d.delete(); return true; }
 };
 export async function gm(op, args) {

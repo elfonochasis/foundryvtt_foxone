@@ -259,13 +259,16 @@ export async function conmutarRadar(d) {
   await poner(d, { "system.radar.encendido": on, ...(on ? {} : { "system.radar.objetivos": [] }) }); await gastar(d);
   return N.tarjeta({ actor: d.actor, titulo: on ? "Radar encendido" : "Radar apagado", sub: on ? "Puede volver a fijar blancos." : "Pierde los blancos fijados. Penalizador de 2 a quien intente fijarle." });
 }
+export const impedimentoBuscar = d => impedimentoActuar(d) || (N.pvp() ? "En PvP no hay Refuerzos." : !T(d).atributos.ra.valor || !T(d).radar.encendido || T(d).estructura.radar.roto ? "El radar no está operativo." : "");
 export async function buscar(d) {
-  if (!puedeActuar(d)) return; const m = !T(d).atributos.ra.valor || !T(d).radar.encendido || T(d).estructura.radar.roto; if (m) return N.aviso("El radar no está operativo.");
-  const r = await N.pedir(d.actor, { titulo: "Búsqueda de Radar", html: `<label class="campo">Rondas que faltan para los Refuerzos <input type="number" name="n" min="1" max="8" value="1" autofocus></label>`, opciones: [{ id: "si", nombre: "Buscar", icono: "fa-solid fa-satellite-dish" }] });
-  if (!r) return; const n = Math.max(1, +r.n || 1), c = N.condiciones(d.parent);
-  const q = await chequear(d.actor, { titulo: "Búsqueda de Radar", ks: ["ra"], pen: [{ t: `${n} Rondas x 2`, v: n * 2 }, ...(c.radar ? [{ t: "Interferencia en Radar", v: c.radar }] : [])] });
-  if (!q) return; await gastar(d);
-  if (q.exito) { const { entradaRefuerzo } = await import("./mision.mjs"); const e = await entradaRefuerzo(d.parent); await N.tarjeta({ actor: d.actor, titulo: "Refuerzos localizados", sub: `Uno entrará por el borde ${e.nombre}, punto ${e.punto}.`, texto: "El piloto puede fijar en su radar a ese enemigo antes de que entre en la zona (hazlo desde la hoja cuando se despliegue).", tono: "exito" }); }
+  const m = impedimentoBuscar(d); if (m) return N.aviso(m);
+  const { entradaRefuerzo, proximoRefuerzo } = await import("./mision.mjs"); let n = proximoRefuerzo(d.parent);
+  if (n === 0) return N.aviso("Esta Misión ya no espera más Refuerzos.");
+  if (n === null) { const r = await N.pedir(d.actor, { titulo: "Búsqueda de Radar", html: `<label class="campo">Rondas que faltan para los Refuerzos <input type="number" name="n" min="1" max="8" value="1" autofocus></label>`, opciones: [{ id: "si", nombre: "Buscar", icono: "fa-solid fa-satellite-dish" }] }); if (!r) return; n = Math.max(1, +r.n || 1); }
+  const c = N.condiciones(d.parent), q = await chequear(d.actor, { titulo: "Búsqueda de Radar", ks: ["ra"], pen: [{ t: `${n} ${n === 1 ? "Ronda" : "Rondas"} x 2`, v: n * 2 }, ...(c.radar ? [{ t: "Interferencia en Radar", v: c.radar }] : [])] });
+  if (!q) return; await gastar(d); if (!q.exito) return;
+  const e = await entradaRefuerzo(d.parent); await N.gm("localizar", { escena: d.parent.id, dato: { caza: d.uuid, x: e.x, y: e.y, nombre: e.nombre } });
+  return N.tarjeta({ actor: d.actor, titulo: "Refuerzo localizado", sub: `Entrará por el borde ${e.nombre}, punto ${e.punto}.`, texto: "Al aparecer quedará fijado en el radar de este caza si tiene una ranura libre, aunque esté fuera de sus 180º frontales.", tono: "exito" });
 }
 export async function datalink(d, o, uuid) {
   if (!puedeActuar(d)) return;

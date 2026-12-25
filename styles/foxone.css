@@ -190,3 +190,6 @@
 .fox-one.fox-dialogo .form-footer { flex-wrap: wrap; } .fox-one.fox-dialogo .form-footer button { flex: 1 1 130px; font-variant-numeric: tabular-nums; }
 .fox-one .barra .arma { min-height: 78px; }                                    /* cabe el motivo más largo: la barra no salta al cambiar de blanco */
 @media (prefers-reduced-motion: no-preference) { .fox-one .barra :is(.arma, .ejecutar, .tecla, .blanco, .giro):not(:disabled):active { scale: .97; } }
+.fox-one .barra button:disabled { pointer-events: none; }                     /* el motivo lo muestra el contenedor */
+.fox-one .barra .cuerpo.extra > span:first-child { font-weight: 600; color: #b9dcb3; margin-right: 4px; } .fox-one .barra .extra .tecla { flex-direction: row; gap: 6px; padding: 4px 10px; } .fox-one .barra .extra .tecla i { font-style: normal; color: #b9dcb3; font-variant-numeric: tabular-nums; } .fox-one .barra .extra .tecla[aria-pressed=true] i { color: inherit; } .fox-one .barra .tecla.talento { border-color: #ffc53d; }
+.fox-one .barra .cuerpo:has(.dial) + .extra { border-top: 0; } .fox-one .barra .dial sup { position: absolute; left: calc(100% + 5px); top: 50%; translate: 0 -50%; font: 600 13px/1 var(--txt); white-space: nowrap; color: #ffc53d; } .fox-one .barra .dial button[aria-pressed=true] sup { color: #ffc53d; }

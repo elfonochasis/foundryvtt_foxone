@@ -16,7 +16,7 @@ export async function iniciar() {
   const c = game.combat ?? await Combat.implementation.create({ scene: canvas.scene.id, active: true }), faltan = F.filter(d => !c.combatants.some(x => x.tokenId === d.id));
   if (faltan.length) await c.createEmbeddedDocuments("Combatant", faltan.map(d => ({ tokenId: d.id, sceneId: canvas.scene.id, actorId: d.actorId, initiative: 0 })));
   await enTransicion(c, async () => {
-    await limpiar(canvas.scene, true); await c.setFlag(ID, "fase", "movimiento"); if (!c.started) await c.startCombat();
+    await limpiar(canvas.scene, true); await canvas.scene.setFlag(ID, "localizados", []); await c.setFlag(ID, "fase", "movimiento"); if (!c.started) await c.startCombat();
     if (N.pvp()) await iniciativa(c);
     await inicioRonda(1);
   });
@@ -31,6 +31,11 @@ async function iniciativa(c) {
 async function limpiar(escena, todo = false) {
   for (const d of escena.tokens.filter(t => t.actor && ["caza", "activo"].includes(t.actor.type))) await d.actor.update({ "system.turno": { ...(d.actor.type === "caza" ? TURNO_CAZA : TURNO0), ...(todo ? { ewd: false, ...(d.actor.type === "caza" ? { ewsd: false } : {}) } : {}) } });
   for (const m of N.misiles(escena)) await m.update({ [`flags.${ID}.misil.movido`]: false });
+}
+/** Rondas hasta los próximos Refuerzos de la Misión, 0 si no quedan, null si no hay Misión */
+export function proximoRefuerzo(e) {
+  const c = N.condiciones(e), m = MISIONES[c.mision], r = N.combate()?.round ?? 0; if (!m) return null;
+  const R_ = Object.entries(m.ref).filter(([k, L]) => +k > r && (Array.isArray(L) ? L : L[c.dificultad] ?? []).some(x => !x.endsWith("*"))).map(([k]) => +k - r); return R_.length ? Math.min(...R_) : 0;
 }
 /** Última Ronda de la partida, o 0 si no tiene límite */
 const ultimaRonda = e => { const m = MISIONES[N.condiciones(e).mision]; return m ? (m.libre ? 7 : { silent: 7, broadsword: 8 }[N.condiciones(e).mision] ?? 0) : N.pvp() ? 6 : 0; };
@@ -101,10 +106,13 @@ export async function colocar(e, clave, op) {
   const [tk] = await e.createEmbeddedDocuments("Token", [t.toObject()]); const c = N.combate(); if (c) await c.createEmbeddedDocuments("Combatant", [{ tokenId: tk.id, sceneId: e.id, actorId: a.id, initiative: 0 }]); return tk;
 }
 async function refuerzos(e, L, m, c, r) {
+  const vistos = [...e.getFlag(ID, "localizados") ?? []]; if (vistos.length) await e.setFlag(ID, "localizados", []);
   for (const k of L) {
-    const azar = k.endsWith("*"), clave = k.replace("*", "") === "caza" ? c.oposicion : k.replace("*", ""), aero = m.aeroTanques && azar, p = azar ? await posicionAleatoria(e) : await entradaRefuerzo(e), q = centro(e), globo = clave === "globo";
+    const azar = k.endsWith("*"), visto = azar ? null : vistos.shift(), clave = k.replace("*", "") === "caza" ? c.oposicion : k.replace("*", ""), aero = m.aeroTanques && azar, p = azar ? await posicionAleatoria(e) : visto ?? await entradaRefuerzo(e), q = centro(e), globo = clave === "globo";
     const F = N.fichas(e).filter(d => d.actor.system.bando === "azul"), o = F.map(d => N.pieza(d)).sort((a, b) => G.dist(a, p) - G.dist(b, p))[0] ?? q;
-    await colocar(e, clave, { ...p, h: G.rumbo(p, o), rasgos: m.rasgos?.[clave], alt: globo || aero ? 3 : undefined, globo: aero, nombre: globo && !m.libre ? "Globo Vírico" : undefined, objetivo: blancoMision(e, m, clave, p), turno: azar ? undefined : { movido: true } });
+    const tk = await colocar(e, clave, { x: p.x, y: p.y, h: G.rumbo(p, o), rasgos: m.rasgos?.[clave], alt: globo || aero ? 3 : undefined, globo: aero, nombre: globo && !m.libre ? "Globo Vírico" : undefined, objetivo: blancoMision(e, m, clave, p), turno: azar ? undefined : { movido: true } });
+    const cz = visto && e.tokens.find(t => t.uuid === visto.caza), ra = N.enJuego(cz) ? cz.actor.system : null;
+    if (ra?.radar.encendido && !ra.estructura.radar.roto && tk.actor.system.alt > 0 && ra.radar.objetivos.length < ra.maxFijados) await cz.actor.update({ "system.radar.objetivos": [...ra.radar.objetivos, tk.uuid] });
   }
 }
 /** Objetivo «Atacar a» impreso en la Misión: el Activo aliado más cercano de ese tipo */

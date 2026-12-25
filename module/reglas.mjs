@@ -117,7 +117,7 @@ export function impedimento({ arma, tirador, blanco, d, dentro, fijado, alcance,
     if (cat === "agsm" && ![1, 2].includes(tirador.alt)) return "Los misiles Aire/Tierra exigen volar a Alt 1 o 2.";
   }
   if (!dentro && !conoLibre) return "El blanco está fuera del Cono de Ataque.";
-  if (cat === "bvr") { if (!fijado) return "El blanco no está fijado en el Radar."; if (d < misilRecta) return "El blanco está por debajo de la Distancia de Lanzamiento (PR recta de Misil)."; return ""; }
+  if (cat === "bvr") { if (!fijado) return "El blanco no está fijado en el Radar."; if (d < misilRecta) return "Demasiado cerca: debe estar más allá de la PR recta de Misil."; return ""; }
   return d > alcance ? "El blanco está fuera de Alcance." : "";
 }
 /** Tabla 5. dados ya modificados */

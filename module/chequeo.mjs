@@ -1,5 +1,5 @@
 /* Chequeo de Atributos: reúne modificadores, abre el diálogo con la probabilidad en vivo, tira y ofrece las repeticiones que tenga el piloto */
-import { ATR, CAPACIDADES, evaluar, pasivoEfectivo, probabilidad, suma } from "./reglas.mjs";
+import { ATR, CAPACIDADES, TALENTOS, evaluar, pasivoEfectivo, probabilidad, suma } from "./reglas.mjs";
 import * as N from "./nucleo.mjs";
 
 /** Atributos de un Activo para las reglas. En ANJ que no son cazas la CO ocupa el lugar de la Aviónica. */
@@ -24,6 +24,12 @@ function generales(actor, ks, { especial = false } = {}) {
 }
 export const esAuto = actor => actor.type === "activo" || actor.system.anj;
 
+/** Capacidades de un solo uso y Talentos que el piloto aún puede aplicar a un chequeo, en una frase */
+export function ayudas(actor, ks, { especial = false } = {}) {
+  const T = [ks.includes("av") && "conviccion", ks.includes("av") && "destruccion", ks.includes("ra") && "rastreo", especial && "dinamismo"].filter(k => k && N.talento(actor, k)).map(k => TALENTOS[k].nombre);
+  const L = [...N.ajuste("sinDialogo") ? [] : Object.entries(CAPACIDADES).filter(([k, c]) => actor.system.capacidades[k].tiene && !actor.system.capacidades[k].usado && c.atr.some(a => ks.includes(a))).map(([, c]) => c.nombre), ...T];
+  return L.length ? ` Al tirar puedes usar ${L.join(", ")}.` : "";
+}
 /** Porcentaje de éxito sin tirar (para las hojas) */
 export function pronostico(actor, ks, pen = [], bono = 0, mas = [], opt = {}) {
   const g = generales(actor, ks, opt), at = atributos(actor, ks, bono).map(a => opt.sinPasivo ? { ...a, pasivo: 0 } : a);
