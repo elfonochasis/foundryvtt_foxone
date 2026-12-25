@@ -16,7 +16,7 @@ Cada commit en `main` publica una release.
 
 1. Importa un Área de Operaciones del compendio y arrastra cazas de «Alas de Acero», o abre el **Panel de Misión** (Mayús+M) y genera una Batalla Libre o despliega una Misión Oficial.
 2. Pulsa «Empezar combate». El panel lleva Ronda, fase, activaciones y misiles en rumbo.
-3. **Fase de Movimiento.** En la Hoja de Caza elige VN, Alt y plantilla. Al pasar el ratón se dibuja la plantilla a escala (en PvP no, por reglamento). «Ejecutar maniobra» hace el chequeo y mueve la ficha.
+3. **Fase de Movimiento.** Selecciona tu caza: aparece la barra de vuelo y, sobre el mapa, el abanico con todas las plantillas de esa VN y su porcentaje de éxito. Pasa el ratón por una para ver el Cono de Ataque resultante y qué ocurre si fallas; haz clic para elegirla y otra vez para volar. En PvP no se dibuja nada hasta declarar la maniobra, por reglamento. También puedes abrirla con Mayús+V, desde el menú contextual de la ficha o con «Volar sobre el mapa», y desactivar la apertura automática en los ajustes. Desde la Hoja de Caza, «Ejecutar maniobra» hace el chequeo y mueve la ficha.
 4. **Fase de Cabina.** Marca un blanco con T. La hoja muestra el porcentaje de cada arma o el motivo por el que no puede disparar.
 
 Mayús+C muestra el Cono de Ataque de la ficha seleccionada. Las armas se pueden arrastrar a la barra de macros.

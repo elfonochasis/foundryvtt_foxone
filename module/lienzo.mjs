@@ -15,20 +15,66 @@ function dibujarPlantilla(cont, ejes, color) {
   return g;
 }
 const caducar = (g, ms) => { if (ms) setTimeout(() => { if (!g.destroyed) g.destroy({ children: true }); }, ms); };
-export function trazo(escena, ejes, color, ms) { if (activa(escena)) caducar(dibujarPlantilla(capa, ejes, color), ms); }
+/** Estela que se desvanece */
+export function trazo(escena, ejes, color, ms = 2200) {
+  if (!activa(escena)) return; const g = dibujarPlantilla(capa, ejes, color), t0 = performance.now();
+  const paso = () => { if (g.destroyed) return canvas.app.ticker.remove(paso); const t = (performance.now() - t0) / ms; g.alpha = 0.5 * Math.min(1, Math.max(0, (1 - t) / 0.4)); if (t >= 1) { canvas.app.ticker.remove(paso); g.destroy({ children: true }); } };
+  canvas.app.ticker.add(paso);
+}
 export function borrar() { if (previa && !previa.destroyed) previa.removeChildren().forEach(c => c.destroy({ children: true })); }
-/** Vista previa del movimiento con la peana en su posición final */
+function dibujarCono(cont, p, alcance, fuerza = 1) {
+  const [a, b] = G.esquinas(p), l = G.vec(p.h - G.CONO), r = G.vec(p.h + G.CONO), L = alcance / Math.cos(G.CONO * Math.PI / 180), en = m => [{ x: a.x + l[0] * L * m, y: a.y + l[1] * L * m }, { x: b.x + r[0] * L * m, y: b.y + r[1] * L * m }];
+  const g = cont.addChild(new PIXI.Graphics()), [fi, fd] = en(1), [mi, md] = en(2 / 3);
+  g.lineStyle(2, 0x8f86ff, 0.9 * fuerza); g.beginFill(0x4a4fd0, 0.18 * fuerza); pt(g, [a, fi, fd, b]); g.endFill(); g.lineStyle(1.5, 0xffffff, 0.6 * fuerza); g.moveTo(mi.x * k(), mi.y * k()); g.lineTo(md.x * k(), md.y * k()); return g;
+}
+export function cono(d, alcance, ms = 0) { if (!activa(d.parent)) return; if (!ms) borrar(); caducar(dibujarCono(ms ? capa : previa, N.pieza(d), alcance || G.PULGADAS.MISIL), ms); }
+/** Silueta del caza en una pose: peana, morro y, si ya está cargada, la propia ficha */
+function fantasma(cont, d, p, color, alfa = 0.75) {
+  const f = k(), c = cont.addChild(new PIXI.Container()), g = c.addChild(new PIXI.Graphics()), [x, y] = G.vec(p.h), l = (p.l ?? G.BASE) / 2, tex = d.object?.texture;
+  g.lineStyle(3, COLOR[color], 1); g.beginFill(0x0b0f12, 0.55); pt(g, G.esquinas(p)); g.endFill();
+  const [vx, vy] = G.vec(p.h + 90), t = (m, n) => [(p.x + x * m + vx * n) * f, (p.y + y * m + vy * n) * f]; g.lineStyle(0); g.beginFill(COLOR[color], 1); g.drawPolygon([...t(l + 6, 0), ...t(l + 1, 4), ...t(l + 1, -4)]); g.endFill();
+  if (tex?.valid !== false && tex) { const s = c.addChild(new PIXI.Sprite(tex)); s.anchor.set(0.5); s.position.set(p.x * f, p.y * f); s.width = (p.w ?? G.BASE) * f; s.height = (p.l ?? G.BASE) * f; s.angle = p.h; s.alpha = alfa; }
+  return c;
+}
+/** Vista previa: plantilla completa, posición final y Cono de Ataque resultante */
 export function previsualizar(d, tpl, lado = 1, giro = 0) {
   borrar(); if (!activa(d.parent)) return;
-  const p = { ...N.pieza(d), h: N.pieza(d).h + giro }; dibujarPlantilla(previa, G.eje(p, tpl, lado), tpl.color);
-  const g = previa.addChild(new PIXI.Graphics()), fin = G.poses(p, tpl, lado)[2], f = k(), [x, y] = G.vec(fin.h);
-  g.lineStyle(2, 0xffffff, 0.95); g.beginFill(COLOR[tpl.color], 0.3); pt(g, G.esquinas(fin)); g.endFill(); g.moveTo(fin.x * f, fin.y * f); g.lineTo((fin.x + x * 16) * f, (fin.y + y * 16) * f);
+  const p = { ...N.pieza(d), h: N.pieza(d).h + giro }, fin = G.poses(p, tpl, lado)[2];
+  dibujarCono(previa, fin, G.PULGADAS.MISIL, 0.55); dibujarPlantilla(previa, G.eje(p, tpl, lado), tpl.color); fantasma(previa, d, fin, tpl.color, 0.9);
 }
-export function cono(d, alcance, ms = 0) {
-  if (!activa(d.parent)) return; if (!ms) borrar();
-  const p = N.pieza(d), [a, b] = G.esquinas(p), l = G.vec(p.h - G.CONO), r = G.vec(p.h + G.CONO), L = (alcance || G.PULGADAS.MISIL) / Math.cos(G.CONO * Math.PI / 180), en = m => [{ x: a.x + l[0] * L * m, y: a.y + l[1] * L * m }, { x: b.x + r[0] * L * m, y: b.y + r[1] * L * m }];
-  const g = (ms ? capa : previa).addChild(new PIXI.Graphics()), [fi, fd] = en(1), [mi, md] = en(2 / 3);
-  g.lineStyle(2, 0x6a5ae0, 0.9); g.beginFill(0x4a4fd0, 0.18); pt(g, [a, fi, fd, b]); g.endFill(); g.lineStyle(1.5, 0xffffff, 0.6); g.moveTo(mi.x * k(), mi.y * k()); g.lineTo(md.x * k(), md.y * k()); caducar(g, ms);
+
+/* --- Abanico de vuelo: todas las plantillas de la VN salen del morro y se eligen sobre el mapa --- */
+let abanico = null;
+export function cerrarAbanico() { abanico?.destroy({ children: true }); abanico = null; borrar(); }
+/** L: [{ id, tpl, lado, prob }]. alSenalar(id | null), alElegir(id) */
+export function abrirAbanico(d, L, { alSenalar, alElegir }) {
+  cerrarAbanico(); if (!activa(d.parent)) return;
+  const f = k(), p = N.pieza(d); abanico = canvas.interface.addChild(new PIXI.Container()); abanico.eventMode = "passive"; abanico.zIndex = 850; abanico.opciones = new Map();
+  for (const o of L) {
+    const c = abanico.addChild(new PIXI.Container()), E = G.eje(p, o.tpl, o.lado), fin = G.poses(p, o.tpl, o.lado)[2], g = c.addChild(new PIXI.Graphics()), Q = E.flat(), P = G.esquinas(fin);
+    for (const [w, col, a] of [[5, 0x0b0f12, 0.7], [2.6, COLOR[o.tpl.color], 1]]) { g.lineStyle({ width: w * f, color: col, alpha: a, cap: "round", join: "round" }); g.moveTo(Q[0].x * f, Q[0].y * f); for (const q of Q.slice(1)) g.lineTo(q.x * f, q.y * f); }
+    fantasma(c, d, fin, o.tpl.color, 0.6);
+    if (o.prob !== null) {
+      const u = canvas.grid.size / 100, t = new foundry.canvas.containers.PreciseText(`${o.prob} %`, new PIXI.TextStyle({ fontFamily: "Barlow Semi Condensed", fontWeight: "700", fontSize: 30 * u, fill: 0xffffff })), [x, y] = G.vec(fin.h), b = c.addChild(new PIXI.Graphics());
+      t.anchor.set(0.5); t.position.set((fin.x + x * 25) * f, (fin.y + y * 25) * f); b.beginFill(0x0b0f12, 0.85).drawRect(t.x - t.width / 2 - 8 * u, t.y - t.height / 2 - 1 * u, t.width + 16 * u, t.height + 2 * u).endFill(); c.addChild(t);
+    }
+    // Junto al morro todas se solapan: solo responden el último tramo y la silueta final
+    c.eventMode = "static"; c.cursor = "pointer"; c.hitArea = { contains: (x, y) => { const q = { x: x / f, y: y / f }; return G.dentro(q, P) || G.dLinea(q, E[2]) <= 6; } };
+    c.on("pointerover", () => alSenalar(o.id)); c.on("pointerout", () => alSenalar(null));
+    c.on("pointerdown", ev => { if (ev.button !== 0) return; ev.stopPropagation(); alElegir(o.id); });
+    abanico.opciones.set(o.id, c);
+  }
+}
+/** Mueve la cámara solo si el abanico quedaría fuera de la vista o tapado por la barra */
+export function encuadrar(d, trazados, tapado) {
+  const o = d.object, p = N.pieza(d), P = [p, ...trazados.map(t => G.poses({ ...p, h: p.h + (t.giro ?? 0) }, t.tpl, t.lado)[2])], f = k(), z = canvas.stage?.scale?.x; if (!o || !z || !activa(d.parent)) return;
+  const xs = P.map(q => q.x * f), ys = P.map(q => q.y * f), m = 40, a = canvas.stage.toGlobal({ x: Math.min(...xs), y: Math.min(...ys) }), b = canvas.stage.toGlobal({ x: Math.max(...xs), y: Math.max(...ys) });
+  if (a.x < m || a.y < m || b.x > innerWidth - m || b.y > innerHeight - tapado - m) canvas.animatePan({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 + tapado / 2 / z, duration: 250 });
+}
+/** Deja una opción en primer plano y atenúa el resto */
+export function destacar(d, id, plan) {
+  if (abanico) for (const [i, c] of abanico.opciones) c.alpha = !id ? 0.92 : i === id ? 0 : 0.38;
+  if (!plan) return borrar(); previsualizar(d, plan.tpl, plan.lado, plan.giro ?? 0);
 }
 export function circulo(d, mm) { if (!activa(d.parent)) return; const p = N.pieza(d), g = capa.addChild(new PIXI.Graphics()); g.lineStyle(3, 0xb05cff, 0.9); g.beginFill(0xb05cff, 0.12); g.drawCircle(p.x * k(), p.y * k(), (mm + 10) * k()); g.endFill(); caducar(g, 2500); }
 export function pulso(d) { if (d.object) canvas.ping?.(d.object.center); }

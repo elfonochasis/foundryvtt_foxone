@@ -27,7 +27,7 @@ function puedeMover(d) {
   if (T(d).estado === "derribado") return N.aviso(`${nombre(d)} está Derribado.`);
   return true;
 }
-const cruzaPeligro = (d, ejes, alt, fin) => { const p = N.pieza(d); return [...ejes.flat(), fin].some(q => N.zonas(d.parent, { ...p, x: q.x, y: q.y }, alt).peligroso); };
+export const cruzaPeligro = (d, ejes, alt, fin) => { const p = N.pieza(d); return [...ejes.flat(), fin].some(q => N.zonas(d.parent, { ...p, x: q.x, y: q.y }, alt).peligroso); };
 
 /** Declara y ejecuta una Plantilla de Rumbo */
 export async function maniobrar(d, { vn, alt, tpl, lado = 1 }) {
@@ -89,22 +89,26 @@ export async function perderAlt(d, n) {
 /** Desplaza la peana por fracciones; los misiles que persiguen a este Activo se mueven a la vez (p. 24-25) */
 export async function mover(d, { tpl, lado = 1, giro = 0, datos = {}, nota = "", fr = 3, actualizar = null }) {
   const p0 = { ...N.pieza(d), h: N.pieza(d).h + giro }, ejes = G.eje(p0, tpl, lado).slice(0, fr), pos = G.poses(p0, tpl, lado).slice(0, fr);
-  Vista.borrar(); Vista.trazo(d.parent, ejes, tpl.color, 2500);
+  Vista.borrar();
   await poner(d, { ...datos, "system.turno.movido": true });
   if (giro) await N.escribir(d, { rotation: N.aToken(d, p0).rotation });
   const sigue = N.misiles(d.parent).filter(m => N.misilDe(m).objetivo === d.uuid && !N.misilDe(m).movido), planes = [];
   for (const m of sigue) { const pl = await planMisil(m, ejes, pos.at(-1)); if (pl) planes.push(pl); }
-  for (let i = 0; i < fr; i++) {
-    const paso = [N.escribir(d, N.aToken(d, pos[i]), { animation: { duration: 380 } })];
-    for (const pl of planes) if (pl.pos[i] && (!pl.fr || i < pl.fr)) paso.push(N.escribir(pl.m, N.aToken(pl.m, pl.pos[i]), { animation: { duration: 380 } }));
-    await Promise.all(paso); await N.esperar(390);
-  }
+  await recorrer([{ d, tr: G.trayecto(p0, tpl, lado).slice(0, fr) }, ...planes.map(pl => ({ d: pl.m, tr: G.trayecto(N.pieza(pl.m), pl.tpl, pl.lado).slice(0, pl.fr || 3) }))],
+    [{ ejes, color: tpl.color }, ...planes.map(pl => ({ ejes: pl.eje, color: "misil" }))]);
   if (nota) await N.tarjeta({ actor: d.actor, titulo: nombre(d), sub: nota, tono: "neutro" });
   for (const pl of planes) await cerrarMisil(pl, d);
   if (d.actor.type === "caza" && T(d).estado !== "derribado") { await colisiones(d); await soltarBombas(d, ejes); }
   return actualizar?.();
 }
 
+/** Mueve a la vez varias fichas por la curva. El trazo viaja en la primera actualización, así lo ve toda la mesa. */
+async function recorrer(L, trazos) {
+  for (let f = 0; f < 3; f++) for (let i = 0; i < 3; i++) {
+    const paso = L.filter(x => x.tr[f]).map((x, n) => N.escribir(x.d, N.aToken(x.d, x.tr[f][i]), { animation: { duration: 150 }, ...(!f && !i && !n ? { foxTrazos: trazos } : {}) }));
+    if (paso.length) await Promise.all([...paso, N.esperar(160)]);
+  }
+}
 /** Colisión en vuelo (p. 18) */
 async function colisiones(d) {
   for (const o of N.fichas(d.parent).filter(o => o.id !== d.id && o.actor.type === "caza")) {
@@ -360,7 +364,7 @@ async function planMisil(m, ejesBlanco, finBlanco) {
     const r = await N.pedir(at.actor, { titulo: `Guiar ${f.arma.nombre}`, html: `<label class="campo">Plantilla de Rumbo de Misil <select name="i">${op.map((x, i) => `<option value="${i}">${n(x)}</option>`).join("")}</select></label>`, opciones: [{ id: "si", nombre: "Mover misil", icono: "fa-solid fa-rocket" }] });
     if (r) el = op[+r.i] ?? el;
   }
-  Vista.trazo(m.parent, el.eje, "misil", 2500); return { m, at, ...el };
+  return { m, at, ...el };
 }
 async function cerrarMisil(pl, o) {
   const f = N.misilDe(pl.m); if (!f) return;
@@ -373,7 +377,7 @@ export async function misilesPendientes(escena) {
   for (const m of N.misiles(escena).filter(m => !N.misilDe(m).movido)) {
     const o = await fromUuid(N.misilDe(m).objetivo); if (!o?.actor || o.actor.system.estado === "derribado") { await N.gm("retirar", { uuid: m.uuid }); continue; }
     const p = N.pieza(o), quieto = [0, 1, 2].map(() => [{ x: p.x - 5, y: p.y }, { x: p.x + 5, y: p.y }]), pl = await planMisil(m, quieto, p); if (!pl) continue;
-    for (let i = 0; i < (pl.fr || 3); i++) { await N.escribir(m, N.aToken(m, pl.pos[i]), { animation: { duration: 380 } }); await N.esperar(390); }
+    await recorrer([{ d: m, tr: G.trayecto(N.pieza(m), pl.tpl, pl.lado).slice(0, pl.fr || 3) }], [{ ejes: pl.eje, color: "misil" }]);
     await cerrarMisil(pl, o);
   }
 }

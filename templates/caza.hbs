@@ -38,16 +38,14 @@
 
 <section class="navegacion {{#unless faseMov}}inactiva{{/unless}}">
   <div class="mfd">
-    <header><h2>Navegación</h2><p>{{#if s.turno.movido}}Movimiento realizado{{else if descontrol}}Sin control{{else if faseMov}}Elige VN, Alt y plantilla{{else}}Fase de Cabina{{/if}}</p></header>
+    <header><h2>Navegación</h2><p>{{#if s.turno.movido}}Movimiento realizado{{else if descontrol}}Sin control{{else if faseMov}}Elige VN, Alt y plantilla{{else}}Fase de Cabina{{/if}}</p>{{#if puedeVolar}}<button type="button" class="tecla" data-action="volar">Volar sobre el mapa</button>{{/if}}</header>
     {{#if descontrol}}
     <div class="descontrol"><strong>{{#if (fox-eq s.estado "perdida")}}Pérdida{{else}}Barrena{{/if}}</strong><p>{{#if (fox-eq s.estado "perdida")}}Chequeo de Maniobra y Velocidad para recuperar el control.{{else}}Chequeo de Velocidad, Maniobra y Tasa de Ascenso con Penalizador de 4.{{/if}}</p>
       <div><button type="button" class="tecla" data-action="recuperar">Recuperar control</button><button type="button" class="tecla" data-action="recuperar" data-fuel="1" {{#unless s.fuel.value}}disabled{{/unless}}>{{#if (fox-eq s.estado "perdida")}}Salir con 1 Fuel{{else}}Gastar 1 Fuel (+3){{/if}}</button></div></div>
     {{else}}
     <div class="diales">
       <div class="dial" role="group" aria-label="Velocidad de Navegación"><span>VN</span>{{#each vns}}<button type="button" data-action="planVN" data-v="{{v}}" class="{{#if real}}real{{/if}}" aria-pressed="{{sel}}" {{#unless ok}}disabled{{/unless}}>{{v}}</button>{{/each}}</div>
-      <div class="plantillas">
-        {{#each giros}}<div class="giro color-{{color}} {{#if bloqueada}}bloqueada{{/if}}"><div class="lados">{{#each lados}}<button type="button" data-action="elegir" data-tpl="{{../id}}" data-lado="{{l}}" aria-pressed="{{activo}}" aria-label="{{../nombre}} {{nombre}}" data-tooltip="{{../nombre}}{{#unless (fox-eq ../id "recta")}}, {{nombre}}{{/unless}}" {{#if ../bloqueada}}disabled{{/if}}><svg viewBox="{{svg.caja}}" aria-hidden="true"><path d="{{svg.d}}"/></svg></button>{{/each}}</div><p>{{nombre}}{{#if atr}} <b>{{prob}} %</b><small>{{atr}}</small>{{/if}}</p></div>{{/each}}
-      </div>
+      {{> "systems/fox-one/templates/giros.hbs"}}
       <div class="dial alt" role="group" aria-label="Altitud"><span>Alt</span>{{#each alts}}<button type="button" data-action="planAlt" data-v="{{v}}" class="{{#if real}}real{{/if}}" aria-pressed="{{sel}}" {{#unless ok}}disabled{{/unless}}>{{v}}</button>{{/each}}</div>
     </div>
     <div class="especiales">{{#each especiales}}<button type="button" class="tecla" data-action="elegir" data-especial="{{k}}" aria-pressed="{{activo}}" {{#unless ok}}disabled{{/unless}} data-tooltip="Éxito: {{exito}} Fallo: {{fallo}}"><b>{{nombre}}</b><small>{{#if ok}}{{prob}} %, 1 Fuel{{else}}{{req}}{{/if}}</small></button>{{/each}}</div>

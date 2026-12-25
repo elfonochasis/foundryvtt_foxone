@@ -7,6 +7,7 @@ import * as J from "./juego.mjs";
 import * as M from "./mision.mjs";
 import * as A from "./anj.mjs";
 import * as C from "./campania.mjs";
+import { volar, Vuelo } from "./vuelo.mjs";
 import { Panel, panel } from "./panel.mjs";
 const { ID } = N;
 
@@ -15,6 +16,7 @@ Hooks.once("init", () => {
   aj("modo", "Modo de juego", "PvE: contra ANJ. PvP: Manual PvP Alpha 1.2 (Iniciativa, sin vista previa de plantillas, sin Eyección, ataque simultáneo).", String, "pve", { choices: { pve: "PvE", pvp: "PvP" }, onChange: () => refrescar() });
   aj("misilAuto", "Guiado automático de misiles", "El sistema elige la Plantilla de Rumbo de los misiles de los jugadores en vez de preguntar al atacante.", Boolean, false);
   aj("sinDialogo", "Chequeos rápidos", "Tira sin abrir el diálogo de chequeo. No podrás declarar capacidades de un solo uso ni ajustes situacionales.", Boolean, false, { scope: "client" });
+  aj("vueloAuto", "Barra de vuelo automática", "Al seleccionar tu caza en la Fase de Movimiento se despliega el abanico de plantillas sobre el mapa.", Boolean, true, { scope: "client" });
   aj("panelInicio", "Abrir el Panel de Misión al entrar", "", Boolean, true, { scope: "client" });
   CONFIG.Actor.dataModels = { caza: D.CazaData, activo: D.ActivoData, piloto: D.PilotoData, escuadron: D.EscuadronData };
   CONFIG.Item.dataModels = { arma: D.ArmaData };
@@ -25,16 +27,23 @@ Hooks.once("init", () => {
   S.unregisterSheet(Actor, "core", foundry.appv1.sheets.ActorSheet); S.unregisterSheet(Item, "core", foundry.appv1.sheets.ItemSheet);
   reg(Actor, H.HojaCaza, ["caza"], "Hoja de Caza"); reg(Actor, H.HojaActivo, ["activo"], "Hoja de ANJ"); reg(Actor, H.HojaPiloto, ["piloto"], "Hoja de Piloto"); reg(Actor, H.HojaEscuadron, ["escuadron"], "Hoja de Escuadrón"); reg(Item, H.HojaArma, ["arma"], "Hoja de Arma");
   Handlebars.registerHelper("fox-gi", n => new Handlebars.SafeString(`<i class="gi" style="mask-image:url(${N.icono(n)})" aria-hidden="true"></i>`)); Handlebars.registerHelper("fox-eq", (a, b) => a === b);
-  game.foxone = { panel, maniobrar: J.maniobrar, atacar: J.atacar, danar: J.danar, danoEstructural: J.danoEstructural, desplegar: M.desplegar, batallaLibre: M.batallaLibre, activarANJ: A.activar, reponer: C.reponer };
+  game.foxone = { panel, volar, maniobrar: J.maniobrar, atacar: J.atacar, danar: J.danar, danoEstructural: J.danoEstructural, desplegar: M.desplegar, batallaLibre: M.batallaLibre, activarANJ: A.activar, reponer: C.reponer };
 });
 Hooks.once("ready", () => { if (N.ajuste("panelInicio")) panel(); });
 
 /* --- Refresco de vistas abiertas --- */
-const abiertas = () => [...foundry.applications.instances.values()].filter(a => a.rendered && (a instanceof Panel || a instanceof H.HojaCaza || a instanceof H.HojaActivo || a instanceof H.HojaEscuadron) && !a._ocupada && !a._o);
+const abiertas = () => [...foundry.applications.instances.values()].filter(a => a.rendered && (a instanceof Panel || a instanceof H.HojaCaza || a instanceof H.HojaActivo || a instanceof H.HojaEscuadron || a instanceof Vuelo) && !a._ocupada && !a._o);
 const refrescar = foundry.utils.debounce(() => { for (const a of abiertas()) if (!a.element.contains(document.activeElement) || !/^(INPUT|TEXTAREA|SELECT|PROSE-MIRROR)$/.test(document.activeElement.tagName)) a.render(); Vista.marcadores(); }, 120);
 for (const h of ["updateCombat", "createCombat", "deleteCombat", "updateScene", "createToken", "deleteToken", "updateToken", "updateActor", "updateItem", "createItem", "deleteItem"]) Hooks.on(h, refrescar);
 Hooks.on("targetToken", u => { if (u.id === game.user.id) refrescar(); });
+Hooks.once("ready", () => Promise.all([600, 700].map(p => document.fonts.load(`${p} 20px "Barlow Semi Condensed"`))));            // el lienzo no espera a las fuentes del CSS
 Hooks.on("canvasReady", () => { Vista.preparar(); refrescar(); });
+Hooks.on("canvasTearDown", () => Vuelo.cerrar());
+Hooks.on("updateToken", (d, ch, o) => { for (const t of o.foxTrazos ?? []) Vista.trazo(d.parent, t.ejes, t.color); if (d === Vuelo.ficha && !Vuelo.unica._o) Vuelo.unica.render(); });
+/* La barra de vuelo sigue a la selección: aparece con tu caza listo para mover y se va al soltarlo */
+const autoVuelo = foundry.utils.debounce(() => { const t = canvas.tokens?.controlled ?? []; if (t.length === 1 && N.ajuste("vueloAuto") && N.combate() && !t[0].actor?.system.anj && Vuelo.puede(t[0].document)) volar(t[0].document); else if (!Vuelo.puede(Vuelo.ficha) || !t.some(x => x.document === Vuelo.ficha)) Vuelo.cerrar(); }, 60);
+Hooks.on("controlToken", autoVuelo); Hooks.on("updateCombat", (c, ch) => { if (ch.round !== undefined || ch.flags?.[ID]?.fase) autoVuelo(); });
+Hooks.on("renderTokenHUD", (hud, html) => { const d = hud.object?.document, raiz = html instanceof HTMLElement ? html : html[0]; if (!d || !Vuelo.puede(d)) return; const b = document.createElement("button"); b.type = "button"; b.className = "control-icon"; b.dataset.tooltip = "Volar: abanico de plantillas"; b.innerHTML = `<i class="fa-solid fa-jet-fighter-up" inert></i>`; b.addEventListener("click", () => { hud.close(); volar(d); }); raiz.querySelector(".col.left")?.append(b); });
 Hooks.on("drawToken", t => Vista.distintivos(t));
 Hooks.on("updateActor", (a, ch) => { for (const t of a.getActiveTokens()) Vista.distintivos(t); });
 Hooks.on("updateActor", (a, ch, o, uid) => { if (uid === game.user.id && foundry.utils.hasProperty(ch, "system.bando")) H.cambioBando(a); });
@@ -58,6 +67,7 @@ Hooks.on("preUpdateActor", (a, ch) => { const r = foundry.utils.getProperty(ch, 
 Hooks.on("getSceneControlButtons", c => { const t = c.tokens?.tools; if (t) t.foxpanel = { name: "foxpanel", title: "Panel de Misión (Fox One)", icon: "fa-solid fa-jet-fighter", button: true, order: 90, visible: true, onChange: () => panel() }; });
 Hooks.once("init", () => {
   game.keybindings.register(ID, "panel", { name: "Abrir el Panel de Misión", editable: [{ key: "KeyM", modifiers: ["Shift"] }], onDown: () => { panel(); return true; } });
+  game.keybindings.register(ID, "vuelo", { name: "Abrir o cerrar la barra de vuelo del caza seleccionado", editable: [{ key: "KeyV", modifiers: ["Shift"] }], onDown: () => { const t = canvas.tokens.controlled[0]; if (Vuelo.ficha) Vuelo.cerrar(); else if (t) volar(t.document); return !!t; } });
   game.keybindings.register(ID, "cono", { name: "Mostrar el Cono de Ataque de la ficha seleccionada", editable: [{ key: "KeyC", modifiers: ["Shift"] }], onDown: () => { const t = canvas.tokens.controlled[0]; if (t) Vista.cono(t.document, 0, 3000); return !!t; } });
 });
 Hooks.on("hotbarDrop", (b, d, slot) => { if (d.type !== "Item") return; fromUuid(d.uuid).then(async i => { if (i?.type !== "arma" || !i.parent) return; const m = await Macro.implementation.create({ name: i.name, type: "script", img: i.img, command: `const i = await fromUuid("${d.uuid}"); const f = i.parent.token ?? i.parent.getActiveTokens(true, true)[0]; if (f) game.foxone.atacar(f, i, game.user.targets.first()?.document);` }); await game.user.assignHotbarMacro(m, slot); }); return false; });

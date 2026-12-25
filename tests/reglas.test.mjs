@@ -22,3 +22,9 @@ test("contenido: 29 cazas, precios de la campaña y configuraciones dentro de la
   for (const L of Object.values(OPOSICION)) for (const k of L) assert.ok(CAZAS[k]);
   for (const [n, m] of Object.entries(MISIONES)) { for (const [k, x, y] of [...m.u, ...(m.aliados ?? [])]) { assert.ok(k === "caza" || CAZAS[k] || ACTIVOS[k], `${n}: ${k}`); assert.ok(x >= m.m[0] - 6 && x <= m.m[2] + 6 && y >= m.m[1] - 6 && y <= m.m[3] + 6, `${n}: ${k} fuera`); } for (const L of Object.values(m.ref)) for (const k of Array.isArray(L) ? L : Object.values(L).flat()) { const q = k.replace("*", ""); assert.ok(q === "caza" || CAZAS[q] || ACTIVOS[q], q); } } });
 test("campaña", () => { assert.equal(R.mantenimiento("C+"), 2); assert.equal(R.mantenimiento("S+"), 9); assert.equal(R.supervivencia(20).id, "caido"); assert.equal(R.supervivencia(10).id, "armado"); assert.deepEqual([1, 2, 3, 4, 5, 6].map(R.alturaZona), [1, 2, 3, 3, 2, 1]); const e = R.validarPvP([{ clase: "C+", vc: 250 }, { clase: "B", vc: 295 }, { clase: "A", vc: 369 }, { clase: "S+", vc: 545 }], "estandar"); assert.equal(e.total, 1459); assert.deepEqual(e.errores, []); });
+test("trayecto: cada fracción acaba en su pose reglamentaria y avanza sin saltos", () => {
+  for (const vn of [1, 2, 3]) for (const t of G.PR[vn]) for (const lado of [-1, 1]) {
+    const p = { x: 500, y: 500, w: 20, l: 20, h: 30 }, T = G.trayecto(p, t, lado), fin = G.poses(p, t, lado); let a = p;
+    T.forEach((L, f) => { assert.deepEqual(L.at(-1), fin[f]); for (const q of L) { assert.ok(G.dist(a, q) < 50, `${vn} ${t.id}: ${G.dist(a, q)}`); a = q; } });
+  }
+});

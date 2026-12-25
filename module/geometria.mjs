@@ -52,6 +52,18 @@ export function eje(pieza, tpl, lado = 1, pasos = 10) {
   });
 }
 
+/** Recorrido fluido de la peana: por cada fracción, `sub` poses siguiendo la curva. La última de cada fracción es la pose reglamentaria. */
+export function trayecto(pieza, tpl, lado = 1, sub = 3) {
+  const fino = eje(pieza, tpl, lado, sub * 4), fin = poses(pieza, tpl, lado), l = (pieza.l ?? BASE) / 2;
+  return fino.map((P, f) => Array.from({ length: sub }, (_, i) => {
+    if (i === sub - 1) return fin[f];
+    const j = (i + 1) * 4, h = pieza.h + norm(rumbo(P[j - 1], P[j + 1]) - pieza.h), av = f ? l : l * (2 * (i + 1) / sub - 1), [x, y] = vec(h);      // la peana pasa de tocar la plantilla con el frontal a tocarla con la trasera
+    return { ...pieza, x: P[j].x + x * av, y: P[j].y + y * av, h };
+  }));
+}
+/** Distancia de un punto a una línea quebrada */
+export const dLinea = (p, L) => { let m = Infinity; for (let i = 1; i < L.length; i++) m = Math.min(m, dSeg(p, L[i - 1], L[i])); return m; };
+
 /* --- Cono de Ataque: bordes desde las esquinas del frontal, abiertos 19º (plantilla oficial) --- */
 export const CONO = 19;
 function recortar(poli, o, nx, ny) {            // semiplano (p-o)·n >= 0
@@ -101,6 +113,6 @@ export const todas = vn => PR[vn].flatMap(t => t.id === "recta" ? [{ tpl: t, lad
 /** Trazado SVG de una plantilla para los botones de la hoja */
 export function svgPlantilla(vn, id, lado = 1) {
   const t = plantilla(vn, id), e = eje({ x: 0, y: 10, h: 0 }, t, lado, 8).flat(), xs = e.map(p => p.x), ys = e.map(p => p.y);
-  const x0 = Math.min(...xs) - 9, y0 = Math.min(...ys) - 9, w = Math.max(...xs) - x0 + 9, h = Math.max(...ys) - y0 + 9;
-  return { d: "M" + e.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L"), caja: `${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}` };
+  const x0 = Math.min(...xs) - 9, w = Math.max(...xs) - x0 + 9, h = -PR[vn][0].p[2][1] + 18, y0 = Math.max(...ys) + 9 - h, alto = 84;           // misma escala para todas las de una VN
+  return { d: "M" + e.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L"), caja: `${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`, ancho: Math.round(w / h * alto), alto };
 }
