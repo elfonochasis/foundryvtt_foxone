@@ -44,7 +44,7 @@ export function previsualizar(d, tpl, lado = 1, giro = 0) {
 }
 
 function rotulo(c, texto, x, y, col = 0xffffff) {
-  const u = canvas.grid.size / 100, b = c.addChild(new PIXI.Graphics()), t = c.addChild(new foundry.canvas.containers.PreciseText(texto, new PIXI.TextStyle({ fontFamily: "Barlow Semi Condensed", fontWeight: "700", fontSize: 30 * u, fill: col })));
+  const u = canvas.grid.size / 100, b = c.addChild(new PIXI.Graphics()), t = c.addChild(new foundry.canvas.containers.PreciseText(texto, new PIXI.TextStyle({ fontFamily: "B612 Mono", fontWeight: "700", fontSize: 28 * u, fill: col })));
   t.anchor.set(0.5); t.position.set(x, y); b.beginFill(0x0b0f12, 0.85).drawRect(x - t.width / 2 - 8 * u, y - t.height / 2 - u, t.width + 16 * u, t.height + 2 * u).endFill();
 }
 /* --- Abanico de vuelo: todas las plantillas de la VN salen del morro y se eligen sobre el mapa --- */
@@ -138,7 +138,7 @@ export function efecto({ tipo, escena, de, a, texto, ...x }) {
   if (!capa || capa.destroyed || canvas.scene?.id !== escena || !N.ajuste("efectos")) return;
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches, p = a ?? de, f = k();
   if (!quieto && Object.hasOwn(EFECTOS, tipo)) EFECTOS[tipo](de, a, x);
-  if (texto) setTimeout(() => canvas.scene?.id === escena && canvas.interface.createScrollingText({ x: p.x * f, y: (p.y - G.BASE / 2) * f }, texto, { duration: 1800, distance: quieto ? 0 : 60, anchor: CONST.TEXT_ANCHOR_POINTS.TOP, fontFamily: "Barlow Semi Condensed", fontWeight: "700", fontSize: 40 * canvas.grid.size / 100, fill: 0xffffff, stroke: 0x0b0f12, strokeThickness: 6 }), !quieto && ["misil", "canon"].includes(tipo) ? 850 : 0);
+  if (texto) setTimeout(() => canvas.scene?.id === escena && canvas.interface.createScrollingText({ x: p.x * f, y: (p.y - G.BASE / 2) * f }, texto, { duration: 1800, distance: quieto ? 0 : 60, anchor: CONST.TEXT_ANCHOR_POINTS.TOP, fontFamily: "B612 Mono", fontWeight: "700", fontSize: 40 * canvas.grid.size / 100, fill: 0xffffff, stroke: 0x0b0f12, strokeThickness: 6 }), !quieto && ["misil", "canon"].includes(tipo) ? 850 : 0);
 }
 /* --- Relaciones: quién fija a quién (al pasar el ratón) y a quién persigue cada misil (siempre) --- */
 function guiones(g, a, b, col) { const f = k(), D = G.dist(a, b), n = Math.max(1, Math.round(D / 8)); for (const [w, c, e] of [[3, 0x0b0f12, 0.6], [1.5, col, 1]]) { g.lineStyle(w * f, c, e); for (let i = 0; i < n; i++) { const q = v => [(a.x + (b.x - a.x) * v) * f, (a.y + (b.y - a.y) * v) * f]; g.moveTo(...q(i / n)); g.lineTo(...q((i + 0.5) / n)); } } }
@@ -158,8 +158,8 @@ export async function distintivos(token) {
   if (!N.enJuego(d) || (a.type === "activo" && !["helicoptero", "dron", "pesado", "globo"].includes(a.system.cat) && !a.system.turno.movido && !a.system.turno.actuado)) return;
   const s = a.system, c = token._fox = token.addChild(new PIXI.Container()), w = token.w, u = canvas.grid.size / 100; c.eventMode = "none";
   if (s.alt > 0) {
-    const g = c.addChild(new PIXI.Graphics()), x = new foundry.canvas.containers.PreciseText(a.type === "caza" ? `VN ${s.vn}  A ${s.alt}` : `A ${s.alt}`, new PIXI.TextStyle({ fontFamily: "Barlow Semi Condensed", fontWeight: "600", fontSize: 22 * u, fill: 0xffffff }));
-    x.anchor.set(0.5, 0.5); x.position.set(w / 2, -15 * u); g.beginFill(0x15191c, 0.88).lineStyle(1.5 * u, 0xf26a21, 1).drawRect(w / 2 - x.width / 2 - 7 * u, -28 * u, x.width + 14 * u, 26 * u).endFill(); c.addChild(x);
+    const g = c.addChild(new PIXI.Graphics()), x = new foundry.canvas.containers.PreciseText(a.type === "caza" ? `VN ${s.vn} A ${s.alt}` : `A ${s.alt}`, new PIXI.TextStyle({ fontFamily: "B612 Mono", fontWeight: "700", fontSize: 18 * u, fill: 0xb9ffb4 }));
+    x.anchor.set(0.5, 0.5); x.position.set(w / 2, -15 * u); g.beginFill(0x040b05, 0.9).lineStyle(1.5 * u, 0x64ad6a, 1).drawRect(w / 2 - x.width / 2 - 7 * u, -28 * u, x.width + 14 * u, 26 * u).endFill(); c.addChild(x);
   }
   const L = [s.turno.actuado ? "actuado" : s.turno.movido ? "movido" : null, s.estado === "perdida" ? "perdida" : null, s.estado === "barrena" ? "barrena" : null, s.turno.ews || s.turno.ewd ? "ew" : null, a.type === "caza" && Object.values(s.estructura).some(e => e.n) ? "dano" : null].filter(Boolean);
   for (const [i, n] of L.entries()) {

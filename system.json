@@ -6,7 +6,7 @@
   "compatibility": { "minimum": "13", "verified": "14" },
   "authors": [{ "name": "Elfonochasis" }],
   "esmodules": ["module/foxone.mjs"],
-  "styles": [{ "src": "styles/foxone.css", "layer": "system" }, { "src": "styles/terminal.css", "layer": "system" }],
+  "styles": [{ "src": "styles/foxone.css", "layer": "system" }],
   "languages": [
     { "lang": "es", "name": "Español", "path": "lang/es.json" },
     { "lang": "en", "name": "English", "path": "lang/es.json" }

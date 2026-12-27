@@ -51,7 +51,7 @@ export async function chequear(actor, { titulo, ks, pen = [], mas = [], bono = [
       return { pen: P, at: at2, pasivo: pasivoEfectivo(at, { mas: suma(mas) + (+q.ajPas || 0), doble: ds }), ds }; };
     const fila = p => `<li><span>${N.esc(p.t)}</span><b>${p.v > 0 ? "+" : ""}${p.v}</b></li>`;
     const html = `<div class="fox-chequeo">
-      <p class="atributos">${at.map(a => `<span><abbr title="${ATR[a.k] ?? ""}">${actor.type === "activo" ? "CO" : a.k[0].toUpperCase() + a.k[1]}</abbr><b>${a.valor}</b><i>${a.extra ? `P${a.extra}` : a.pasivo || "-"}</i></span>`).join("")}<output class="prob" aria-live="polite"></output></p>
+      <p class="atributos">${at.map(a => `<span><abbr title="${ATR[a.k] ?? ""}">${actor.type === "activo" ? "CO" : a.k[0].toUpperCase() + a.k[1]}</abbr><b>${a.valor}</b><i>${a.extra ? `P${a.extra}` : a.pasivo ? `+${a.pasivo}` : "-"}</i></span>`).join("")}<output class="prob" aria-live="polite"></output></p>
       ${extra}${pen.length ? `<h4>Penalizadores</h4><ul>${pen.map(fila).join("")}</ul>` : ""}${bono.length ? `<h4>Bonificador al Atributo Activo</h4><ul>${bono.map(fila).join("")}</ul>` : ""}${mas.length ? `<h4>Bonificador Pasivo adicional</h4><ul>${mas.map(fila).join("")}</ul>` : ""}
       ${caps.map(([k, c]) => `<label class="opcion"><input type="checkbox" name="${k}"> <span><b>${c.nombre}</b> ${c.uso}</span></label>`).join("")}
       ${din ? `<label class="opcion"><input type="checkbox" name="dinamismo"> <span><b>Dinamismo</b> Reduce los Penalizadores a 0.</span></label>` : ""}
