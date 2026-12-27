@@ -1,0 +1,113 @@
+/* Hoja de Caza y de Piloto: página de sistemas de la pantalla multifunción. Ver DESIGN.md */
+@font-face { font-family: "B612 Mono"; font-weight: 400; src: url("../assets/fuentes/b612-mono-400.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "B612 Mono"; font-weight: 700; src: url("../assets/fuentes/b612-mono-700.woff2") format("woff2"); font-display: swap; }
+
+.fox-one:is(.hoja-caza, .hoja-piloto) { --t-fondo: #040b05; --t-celda: #071308; --t-linea: #24602c; --t-tenue: #64ad6a; --t-texto: #98dd9b; --t-vivo: #b9ffb4; --t-lleno: #86f28a; --t-alarma: #ff7a3d; --t-fuente: "B612 Mono", monospace; color-scheme: dark; background: var(--t-fondo); border-color: var(--t-linea); }
+.fox-one:is(.hoja-caza, .hoja-piloto) > .window-header { background: var(--t-fondo); color: var(--t-vivo); border-bottom: 1px solid var(--t-linea); font-family: var(--t-fuente); }
+.fox-one:is(.hoja-caza, .hoja-piloto) > .window-content { padding: 0; background: var(--t-fondo); color: var(--t-texto); font: 400 14px/1.4 var(--t-fuente); scrollbar-color: var(--t-tenue) var(--t-fondo); scrollbar-gutter: stable; }
+
+.terminal { container: terminal / inline-size; position: relative; min-height: 100%; padding: 12px; }
+.terminal::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: repeating-linear-gradient(#0000 0 2px, #00000014 2px 3px); }
+.terminal > * { margin: 0; border: 1px solid var(--t-linea); } .terminal > * + * { border-top: 0; }                                     /* celdas pegadas: cada línea se dibuja una vez */
+.terminal > section { padding: 0; }
+.terminal b, .terminal strong { font-weight: 700; } .terminal em { font-style: normal; } .terminal small { font-size: 12px; } .terminal abbr { text-decoration: none; border: 0; cursor: help; }
+.terminal .t-tenue { color: var(--t-tenue); }
+
+/* Título de sección con testigo; a su derecha, el estado */
+.terminal h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; min-height: 32px; margin: 0; padding: 0 0 0 24px; border: 0; border-bottom: 1px solid var(--t-linea); background: linear-gradient(var(--t-tenue), var(--t-tenue)) 0 0 / 10px 100% no-repeat; font: 700 14px/1.4 var(--t-fuente); color: var(--t-vivo); text-shadow: none; }
+.terminal h2 > * { font-weight: 400; color: var(--t-texto); padding: 5px 0; }
+
+/* --- Controles: Foundry da los suyos, aquí se rehacen --- */
+.terminal :is(button, input, select) { min-height: 0; margin: 0; border-radius: 0; box-shadow: none; font: inherit; text-shadow: none; color: inherit; }
+.terminal button { width: auto; height: auto; padding: 0; border: 0; background: none; line-height: 1.25; cursor: pointer; }
+.terminal button:disabled { cursor: not-allowed; }
+.terminal :is(button, input, select):focus-visible { outline: 2px solid var(--t-vivo); outline-offset: -2px; box-shadow: none; }
+.terminal :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0; height: 30px; padding: 2px 6px; border: 1px solid var(--t-linea); background: var(--t-celda); color: var(--t-vivo); } .terminal select option { background: var(--t-celda); color: var(--t-vivo); }
+.terminal input[type=number] { text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; } .terminal input.corto { width: 58px; flex: none; }
+.terminal input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--t-lleno); }
+.terminal .check { display: flex; align-items: center; gap: 8px; }
+.terminal .t-enlace { text-align: left; font-weight: 700; color: var(--t-vivo); text-decoration: underline; text-decoration-color: var(--t-linea); text-underline-offset: 4px; }
+
+/* Teclas de función: rejilla de celdas pegadas, activa en inverso */
+.terminal .t-teclas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; overflow: clip; }
+.terminal .t-teclas > *, .terminal .t-lectura, .terminal :is(.t-capacidades, .t-insignias) li { box-shadow: 0 0 0 1px var(--t-linea); }
+.terminal :is(.t-teclas, h2, .t-alarma) button, .terminal .t-tecla { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 36px; padding: 6px 10px; background: var(--t-celda); color: var(--t-vivo); text-align: center; } .terminal h2 button { align-self: stretch; min-height: 32px; margin-left: auto; padding: 4px 14px; border-left: 1px solid var(--t-linea); font-weight: 700; } .terminal .t-tecla { border: 1px solid var(--t-linea); }
+.terminal .t-teclas button small { color: var(--t-texto); } .terminal .t-teclas button:disabled, .terminal .t-teclas button:disabled small { color: var(--t-tenue); }
+.terminal button[aria-pressed=true]:not(.giro), .terminal button[aria-pressed=true]:not(.giro) small { background: var(--t-lleno); color: var(--t-fondo); }
+.terminal .urgente { background: var(--t-alarma) !important; color: var(--t-fondo) !important; font-weight: 700; }
+@media (hover: hover) { .terminal :is(.t-teclas, h2, .t-alarma) button:not(:disabled):not([aria-pressed=true]):hover, .terminal .t-tecla:not([aria-pressed=true]):hover { background: var(--t-linea); } .terminal .t-enlace:hover { text-decoration-color: currentColor; } }
+
+/* --- Identificación --- */
+.terminal .t-ident { display: grid; grid-template-columns: minmax(0, 1fr) 270px; }
+.terminal .t-nombre { display: grid; align-content: space-between; gap: 10px; padding: 14px; min-width: 0; }
+.terminal .t-modelo { margin: 0; border: 0; font: 700 31px/1.1 var(--t-fuente); color: var(--t-vivo); overflow-wrap: anywhere; text-shadow: 0 0 14px rgb(134 242 138 / .45); } .terminal input.t-modelo { height: 46px; padding: 0 6px; border: 1px solid var(--t-linea); }
+.terminal .t-datos { display: grid; gap: 5px; margin: 0; } .terminal .t-datos > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 26px; } .terminal .t-datos dt { font-weight: 400; color: var(--t-tenue); } .terminal .t-datos dd { display: flex; gap: 8px; align-items: center; margin: 0; } .terminal .t-datos dd b { font-size: 18px; color: var(--t-vivo); }
+.terminal .t-opciones { gap: 0 !important; } .terminal .t-opciones button { min-height: 26px; padding: 2px 14px; border: 1px solid var(--t-linea); } .terminal .t-opciones button + button { border-left: 0; }
+.terminal .t-foto { position: relative; display: block; overflow: hidden; border-left: 1px solid var(--t-linea); background: #000; cursor: zoom-in; isolation: isolate; }
+.terminal .t-foto img { display: block; width: 100%; height: 100%; min-height: 150px; max-height: 190px; border: 0; object-fit: contain; filter: invert(1) grayscale(1) contrast(1.35) brightness(1.1); } .terminal .t-foto::after, .terminal .t-retrato::after { content: ""; position: absolute; inset: 0; background: var(--t-lleno); mix-blend-mode: multiply; }
+.terminal .t-alarma { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 14px; background: var(--t-alarma); color: var(--t-fondo); font-size: 16px; }
+
+/* --- Lecturas: lo que se consulta en cada turno --- */
+.terminal .t-estado { display: grid; grid-template-columns: repeat(3, minmax(58px, .7fr)) repeat(4, minmax(0, 1fr)); gap: 1px; overflow: clip; }
+.terminal .t-lectura { display: grid; grid-template-rows: auto 1fr auto; gap: 2px; padding: 8px 10px 10px; background: var(--t-fondo); min-width: 0; } .terminal .t-lectura > span { color: var(--t-tenue); } .terminal .t-lectura > b { font-size: 32px; line-height: 1.1; color: var(--t-vivo); font-variant-numeric: tabular-nums; }
+.terminal .t-barra { display: flex; gap: 3px; } .terminal .t-barra > * { flex: 1; max-width: 26px; height: 12px; border: 1px solid var(--t-tenue); background: none; text-decoration: none; } .terminal .t-barra > .lleno { background: var(--t-lleno); border-color: var(--t-lleno); } .terminal .t-barra button { position: relative; } .terminal .t-barra button::after { content: ""; position: absolute; inset: -12px -2px -10px; }
+.terminal .agotado :is(b, input) { color: var(--t-alarma) !important; } .terminal .par { display: flex; gap: 4px; }
+
+/* --- Esquema de sistemas: cada Atributo junto a la parte del avión de la que depende --- */
+.terminal .t-sistemas { display: grid; grid-template-columns: minmax(0, 1fr) 300px minmax(0, 1fr); grid-template-rows: repeat(3, 80px); }
+.terminal .t-silueta { grid-area: 1 / 2 / 4 / 3; width: 300px; height: 240px; } .terminal .t-silueta path, .terminal .t-silueta circle { fill: none; stroke: var(--t-linea); vector-effect: non-scaling-stroke; } .terminal .rejilla { opacity: .55; } .terminal .rejilla path { stroke-dasharray: 3 5; }
+.terminal .t-silueta .avion { fill: #0c2a11; stroke: var(--t-lleno); stroke-width: 1.6; } .terminal .t-silueta .guia { stroke: var(--t-tenue); } .terminal .t-silueta rect { fill: var(--t-fondo); stroke: var(--t-vivo); stroke-width: 1.5; }
+.terminal .t-silueta .tocado :is(.guia, rect), .terminal .t-silueta .roto :is(.guia, rect, .cruz) { stroke: var(--t-alarma); } .terminal .t-silueta .tocado rect { fill: var(--t-alarma); } .terminal .t-silueta .cruz { stroke-width: 3; }
+.terminal .t-sistema { display: grid; align-content: center; gap: 2px; padding: 0 12px; min-width: 0; } .terminal .t-sistema:is(.s2, .s4) { border-block: 1px solid var(--t-linea); } .terminal .s3 { grid-area: 1 / 1; } .terminal .s2 { grid-area: 2 / 1; } .terminal .s1 { grid-area: 3 / 1; } .terminal .s5 { grid-area: 1 / 3; } .terminal .s4 { grid-area: 2 / 3; } .terminal .s6 { grid-area: 3 / 3; }
+.terminal .t-atributo { display: flex; align-items: center; gap: 8px; } .terminal .t-atributo abbr { width: 28px; font-size: 18px; color: var(--t-texto); } .terminal .t-atributo input { flex: 0 1 50px; width: 0; padding-inline: 2px; }
+.terminal .t-valor { min-width: 52px; min-height: 36px; border: 1px solid var(--t-tenue) !important; font-size: 25px !important; font-weight: 700 !important; color: var(--t-vivo) !important; font-variant-numeric: tabular-nums; } .terminal .t-valor:disabled { border-color: var(--t-linea) !important; } .terminal .t-pasivo { font-size: 17px; color: var(--t-texto); }
+.terminal .t-averia { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; min-height: 26px; text-align: left; font-size: 13px; } .terminal .t-averia span { overflow-wrap: anywhere; } .terminal .t-averia em { flex: none; color: var(--t-tenue); }
+.terminal .tocado :is(.t-pasivo, .t-averia, .t-averia em), .terminal .roto :is(.t-pasivo, .t-averia) { color: var(--t-alarma); } .terminal .roto .t-averia em { padding: 0 5px; background: var(--t-alarma); color: var(--t-fondo); }
+@media (hover: hover) { .terminal .t-valor:not(:disabled):hover { background: var(--t-lleno); color: var(--t-fondo) !important; } .terminal .t-averia:hover span { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* --- Radar --- */
+.terminal .t-radar { display: grid; grid-template-columns: auto minmax(0, 1fr); } .terminal .t-radar h2 { border-bottom: 0; padding-right: 14px; } .terminal .t-radar ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } .terminal .t-radar :is(li, p) { display: flex; align-items: center; min-height: 34px; padding: 2px 4px 2px 12px; border-left: 1px solid var(--t-linea); color: var(--t-tenue); } .terminal .t-radar li span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; } .terminal .t-radar .fijada { color: var(--t-vivo); font-weight: 700; } .terminal .t-radar li button { flex: none; width: 30px; height: 30px; } .terminal .t-radar .apagado { color: var(--t-alarma); }
+
+/* --- Navegación: los colores de las plantillas son del reglamento --- */
+.terminal .t-mandos { display: grid; grid-template-columns: 58px minmax(0, 1fr) 58px; } .terminal .t-escala { display: grid; grid-template-rows: auto repeat(3, 1fr); gap: 1px; background: var(--t-linea); border-right: 1px solid var(--t-linea); } .terminal .t-escala.alt { border: 0; border-left: 1px solid var(--t-linea); } .terminal .t-escala > span { padding: 3px; background: var(--t-fondo); color: var(--t-tenue); text-align: center; } .terminal .t-escala button { min-height: 38px; background: var(--t-celda); color: var(--t-vivo); font-size: 18px; font-weight: 700; } .terminal .t-escala button:disabled { color: var(--t-linea); } .terminal .t-escala .real { box-shadow: inset 4px 0 0 var(--t-vivo); } .terminal .t-escala.alt .real { box-shadow: inset -4px 0 0 var(--t-vivo); }
+.terminal .plantillas { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; align-content: center; gap: 4px; padding: 8px 4px; } .terminal .giro { --c: #6fb0ff; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 6px 5px; border: 1px solid transparent; color: var(--t-vivo); } .terminal .giro.color-verde { --c: #38e39a; } .terminal .giro.color-amarillo { --c: #f0ec3a; } .terminal .giro.color-naranja { --c: #ff9a3c; } .terminal .giro.color-rojo { --c: #ff5a4a; } .terminal .giro[aria-pressed=true] { border-color: var(--t-lleno); background: rgb(134 242 138 / .16); } .terminal button.giro b { font: 700 13px/1.2 var(--t-fuente); }
+@media (hover: hover) { .terminal .giro:not(:disabled):hover { background: rgb(134 242 138 / .1); } }
+.terminal .t-nav > .t-teclas { border-block: 1px solid var(--t-linea); } .terminal .t-nav footer { display: flex; align-items: center; justify-content: space-between; padding-left: 12px; } .terminal .t-nav footer p { font-size: 13px; }
+.terminal .t-ejecutar { flex: none; min-height: 42px; padding: 8px 24px; background: var(--t-lleno); color: var(--t-fondo); font-weight: 700; } .terminal .t-ejecutar:disabled { background: none; color: var(--t-tenue); border-left: 1px solid var(--t-linea); } .terminal .t-ejecutar:focus-visible { outline-color: var(--t-fondo); }
+@media (hover: hover) { .terminal .t-ejecutar:not(:disabled):hover { background: var(--t-vivo); } }
+.terminal .t-descontrol strong { display: block; padding: 10px 14px 0; font-size: 26px; color: var(--t-alarma); } .terminal .t-descontrol p { padding: 4px 14px 12px; } .terminal .t-descontrol .t-teclas { border-top: 1px solid var(--t-linea); }
+.terminal .inactiva :is(.t-mandos, .t-teclas, footer) { opacity: .6; }
+
+/* --- Armamento --- */
+.terminal .t-armas h2 b { color: var(--t-vivo); } .terminal .t-carga { margin-left: auto; padding-right: 12px !important; display: flex; align-items: center; gap: 6px; } .terminal .t-carga.excede { color: var(--t-alarma); }
+.terminal table { width: 100%; margin: 0; border: 0; border-collapse: collapse; background: none; color: inherit; font: inherit; } .terminal :is(thead, tbody, tr, tr:nth-child(even)) { background: none; color: inherit; border: 0; text-shadow: none; } .terminal th { padding: 4px 8px; font-weight: 400; color: var(--t-tenue); text-align: center; } .terminal td { padding: 0 8px; height: 40px; border-top: 1px solid var(--t-linea); text-align: center; } .terminal :is(th, td):first-child { padding-left: 12px; text-align: left; } .terminal td:first-child { padding-block: 5px; } .terminal td small { display: block; color: var(--t-tenue); line-height: 1.3; }
+.terminal .t-us { white-space: nowrap; } .terminal .t-us button { position: relative; width: 13px; height: 20px; margin: 0 2px; border: 1px solid var(--t-tenue); vertical-align: middle; } .terminal .t-us .lleno { background: var(--t-lleno); border-color: var(--t-lleno); } .terminal .t-us button::after { content: ""; position: absolute; inset: -8px -2px; }
+.terminal .t-accion { height: 1px; width: 1%; padding: 0 !important; border-left: 1px solid var(--t-linea); } .terminal .t-accion small { padding: 0 12px; } .terminal .t-disparo { display: block; width: 100%; height: 100%; min-width: 150px; min-height: 40px; padding: 4px 12px; white-space: nowrap; color: var(--t-texto); } .terminal .t-disparo.listo { background: var(--t-lleno); color: var(--t-fondo); }
+@media (hover: hover) { .terminal .t-disparo:not(:disabled):not(.listo):hover { background: var(--t-linea); color: var(--t-vivo); } .terminal .t-disparo.listo:hover { background: var(--t-vivo); } }
+.terminal .perdida td { color: var(--t-tenue); } .terminal .perdida .t-enlace { color: var(--t-alarma); text-decoration: line-through; }
+
+/* --- Capacidades, insignias, notas --- */
+.terminal :is(.t-capacidades, .t-insignias) ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1px; overflow: clip; } .terminal :is(.t-capacidades, .t-insignias) li { display: grid; background: var(--t-fondo); } .terminal .t-capacidades > p { padding: 8px 12px; border-top: 1px solid var(--t-linea); }
+.terminal .t-capacidades li button { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 2px 10px; padding: 9px 12px; text-align: left; cursor: pointer; } .terminal .t-capacidades li button:disabled { cursor: default; } .terminal .t-capacidades li b { color: var(--t-vivo); } .terminal .t-capacidades li em { color: var(--t-fondo); background: var(--t-lleno); padding: 0 6px; align-self: start; } .terminal .t-capacidades li :is(:disabled, .usado) em { background: none; color: var(--t-tenue); } .terminal .t-capacidades li small { grid-column: 1 / -1; color: var(--t-texto); line-height: 1.4; } .terminal .usado b { text-decoration: line-through; }
+.terminal .t-insignias li button { display: flex; align-items: flex-start; gap: 12px; padding: 9px 12px; text-align: left; } .terminal .t-insignias .gi { width: 26px; height: 26px; margin-top: 2px; } .terminal .t-insignias span { display: grid; gap: 1px; } .terminal .t-insignias small { line-height: 1.35; } .terminal .t-insignias button[aria-pressed=false] :is(.gi, b) { color: var(--t-texto); } .terminal .t-insignias .req { color: var(--t-tenue); }
+@media (hover: hover) { .terminal .t-insignias button[aria-pressed=false]:hover, .terminal .t-capacidades li button:not(:disabled):hover { background: #0b2110; } }
+.terminal .t-notas prose-mirror { min-height: 90px; padding: 10px 12px; background: none; border: 0; color: var(--t-texto); } .terminal .t-notas prose-mirror :is(h1, h2, h3, a) { color: var(--t-vivo); font-family: inherit; }
+.terminal .t-edicion { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; padding: 10px 12px; } .terminal .t-edicion label:not(.check) { display: grid; gap: 3px; align-content: end; } .terminal section > .t-edicion + .t-teclas { border-top: 1px solid var(--t-linea); }
+
+/* --- Piloto --- */
+.terminal.piloto .t-ident { grid-template-columns: 150px minmax(0, 1fr); } .terminal .t-retrato { position: relative; display: block; height: 150px; border-right: 1px solid var(--t-linea); background: #000; isolation: isolate; overflow: hidden; } .terminal .t-retrato img { width: 100%; height: 100%; border: 0; object-fit: cover; object-position: 50% 20%; filter: grayscale(1) contrast(1.15); }
+.terminal.piloto .t-datos dt { white-space: nowrap; } .terminal.piloto .t-datos > div { grid-template-columns: 96px minmax(0, 1fr); } .terminal.piloto .t-estado { grid-template-columns: repeat(3, minmax(0, 1fr)); } .terminal.piloto .t-lectura input { height: 44px; border-color: transparent; background: none; font-size: 32px; font-weight: 700; text-align: left; padding: 0; } .terminal.piloto .t-lectura input:hover { border-bottom-color: var(--t-tenue); }
+.terminal .t-linea { display: flex; } .terminal .t-linea select { flex: 1; height: 38px; border: 0; border-right: 1px solid var(--t-linea); font-weight: 700; } .terminal .t-linea .t-tecla { border: 0; min-width: 190px; } .terminal .t-talento > p { padding: 8px 12px; border-top: 1px solid var(--t-linea); }
+.terminal.es-derribado :is(.t-estado, .t-sistemas, .t-radar, .t-nav, .t-armas, .t-cabina, .t-retrato) { opacity: .65; }
+
+/* --- Ventana estrecha --- */
+@container terminal (max-width: 760px) {
+  .terminal .t-sistemas { grid-template-columns: 1fr 1fr; grid-template-rows: 240px repeat(3, 84px); } .terminal .t-silueta { grid-area: 1 / 1 / 2 / 3; justify-self: center; } .terminal .guia { display: none; } .terminal .t-sistema { border-top: 1px solid var(--t-linea) !important; border-bottom: 0 !important; }
+  .terminal .s3 { grid-area: 2 / 1; } .terminal .s2 { grid-area: 3 / 1; } .terminal .s1 { grid-area: 4 / 1; } .terminal .s5 { grid-area: 2 / 2; } .terminal .s4 { grid-area: 3 / 2; } .terminal .s6 { grid-area: 4 / 2; } .terminal .t-sistema:is(.s4, .s5, .s6) { border-left: 1px solid var(--t-linea); }
+  .terminal.caza .t-estado { grid-template-columns: repeat(12, 1fr); } .terminal.caza .t-lectura { grid-column: span 3; } .terminal.caza .t-lectura:nth-child(-n + 3) { grid-column: span 4; }
+}
+@container terminal (max-width: 560px) {
+  .terminal.caza .t-ident { grid-template-columns: 1fr; } .terminal .t-foto { border: 0; border-top: 1px solid var(--t-linea); } .terminal .t-foto img { min-height: 0; height: 130px; } .terminal .t-radar { grid-template-columns: 1fr; } .terminal .t-radar :is(li, p) { border-left: 0; border-top: 1px solid var(--t-linea); }
+  .terminal .t-modelo { font-size: 25px; } .terminal.caza .t-lectura:nth-child(n + 4) { grid-column: span 6; } .terminal .t-averia { flex-wrap: wrap; gap: 0 8px; } .terminal .t-sistemas { grid-template-rows: 240px repeat(3, auto); } .terminal .t-sistema { padding-block: 8px; }
+  .terminal table :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(6)) { display: none; } .terminal .t-disparo { min-width: 0; white-space: normal; } .terminal td { padding-inline: 5px; }
+}

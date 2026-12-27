@@ -13,6 +13,7 @@ import { fichaSrc } from "./mision.mjs";
 import { MULTIROL, MULTIROL_LAB, MULTIROL_AVANZADO, ARMAS } from "./contenido.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api, { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const tpl = n => `systems/${N.ID}/templates/${n}.hbs`, pips = r => Array.from({ length: Math.max(r.max, r.value) }, (_, i) => ({ n: i + 1, lleno: i < r.value }));
+const sigla = k => k[0].toUpperCase() + k[1];
 const objetivo = () => game.user.targets.first()?.document ?? null;
 const enriquecer = (h, d) => foundry.applications.ux.TextEditor.implementation.enrichHTML(h ?? "", { relativeTo: d, secrets: d.isOwner });
 
@@ -27,6 +28,11 @@ class HojaActor extends N.ConScroll(HandlebarsApplicationMixin(ActorSheetV2)) {
 }
 
 const act = fn => function (e, t) { return this.accion(d => fn.call(this, d, t)); };
+/** Siluetas de las fichas (tools/assets.py), en un lienzo de 200 x 200 */
+const SILUETA = { A: "M100,16 L105,34 L109,56 L118,64 L120,88 L162,128 L162,140 L122,138 L122,150 L140,164 L140,174 L118,172 L116,180 L106,180 L105,164 L100,164 L100,164 L95,164 L94,180 L84,180 L82,172 L60,174 L60,164 L78,150 L78,138 L38,140 L38,128 L80,88 L82,64 L91,56 L95,34 L100,16Z", B: "M100,16 L104,32 L107,56 L112,78 L120,92 L154,122 L154,132 L116,136 L113,150 L132,166 L131,174 L108,172 L106,180 L100,180 L100,180 L94,180 L92,172 L69,174 L68,166 L87,150 L84,136 L46,132 L46,122 L80,92 L88,78 L93,56 L96,32 L100,16Z", C: "M100,18 L104,34 L107,58 L111,66 L113,92 L152,132 L152,142 L114,134 L113,150 L130,166 L130,173 L110,170 L107,178 L100,178 L100,178 L93,178 L90,170 L70,173 L70,166 L87,150 L86,134 L48,142 L48,132 L87,92 L89,66 L93,58 L96,34 L100,18Z", S: "M100,18 L108,44 L120,64 L124,84 L166,126 L162,138 L134,144 L146,160 L142,172 L122,166 L116,176 L107,172 L100,176 L100,176 L93,172 L84,176 L78,166 L58,172 L54,160 L66,144 L38,138 L34,126 L76,84 L80,64 L92,44 L100,18Z" };
+/** Punto de cada sistema sobre la silueta y lado y altura de su celda en el esquema de 300 x 240 */
+const PUNTO = { armas: [118, 98, 0, 40], control: [88, 160, 0, 120], motor: [142, 218, 0, 200], radar: [150, 20, 300, 40], compresores: [162, 112, 300, 120], contramedidas: [170, 192, 300, 200] };
+const punto = ([x, y, X, Y]) => ({ px: x - 5, py: y - 5, guia: `M${X} ${Y}H${X ? 262 : 38}L${x + (X ? 5 : -5)} ${y}`, cruz: `M${x - 9} ${y - 9}L${x + 9} ${y + 9}M${x + 9} ${y - 9}L${x - 9} ${y + 9}` });
 export class HojaCaza extends HojaActor {
   static DEFAULT_OPTIONS = { classes: ["hoja-caza"], actions: {
     pip: function (e, t) { const k = t.dataset.recurso, n = +t.dataset.n, v = this.actor.system[k].value; return this.actor.update({ [`system.${k}.value`]: n === v ? n - 1 : n }); },
@@ -54,11 +60,11 @@ export class HojaCaza extends HojaActor {
     const sel = this.plan ?? {}, giros = listaGiros(a, vn, alt, { viento: cond.viento, sel });
     const p = N.pilotoDe(a), hayObj = d && obj?.actor && obj.id !== d.id, enemigo = hayObj && N.rival(d, obj);
     return Object.assign(c, { edicion: this.edicion && this.isEditable, fase: f, faseMov: !f || f === "movimiento", faseCab: !f || f === "cabina", enEscena: !!d, puedeCabina: Cabina.puede(d), puedeVolar: !!d && !s.turno.movido && s.estado !== "derribado" && (!f || f === "movimiento"), piloto: p, pvp: N.pvp(), obj: hayObj ? { nombre: obj.name, img: obj.texture.src, enemigo } : null,
-      atributos: Object.entries(R.ATR).map(([k, n]) => ({ k, n, sig: k[0].toUpperCase() + k[1], ...s.atributos[k], vacio: !s.atributos[k].valor })), recursos: [["blindaje", "Blindaje", "blindaje"], ["fuel", "Fuel", "fuel"], ["bengalas", "Bengalas", "bengalas"], ["chaff", "Chaff", "chaff"]].map(([k, n, i]) => ({ k, n, i, ...s[k], pips: pips(s[k]) })),
+      silueta: SILUETA[R.letra(s.clase || "C")] ?? SILUETA.C, altsBarra: [1, 2, 3].map(v => v <= s.alt), hayCapacidades: Object.values(s.capacidades).some(x => x.tiene), recursos: [["blindaje", "Blindaje", "blindaje"], ["fuel", "Fuel", "fuel"], ["bengalas", "Bengalas", "bengalas"], ["chaff", "Chaff", "chaff"]].map(([k, n, i]) => ({ k, n, i, ...s[k], pips: pips(s[k]) })),
       ranuras: Array.from({ length: s.maxFijados }, (_, i) => { const u = s.radar.objetivos[i], t = u && C.doc(u); return u ? { uuid: u, nombre: t?.name ?? "Blanco perdido" } : null; }), sinRadar: !s.atributos.ra.valor,
-      sistemas: R.SISTEMAS.map((x, i) => ({ ...x, i: i + 1, ...s.estructura[x.id], p: x.atr ? `${x.atr[0].toUpperCase() + x.atr[1]} P${s.atributos[x.atr].p}` : "ESP" })),
+      sistemas: R.SISTEMAS.map((x, i) => ({ ...x, i: i + 1, ...s.estructura[x.id], ...punto(PUNTO[x.id]), atr: x.atr && { k: x.atr, n: R.ATR[x.atr], sig: sigla(x.atr), ...s.atributos[x.atr], vacio: !s.atributos[x.atr].valor }, p: x.atr ? `P${s.atributos[x.atr].p}` : "ESP" })),
       armas: a.items.filter(i => i.type === "arma").sort((x, y) => x.sort - y.sort).map(i => { const w = i.system, q = enemigo && w.categoria !== "pod" ? J.tiro(d, i, obj) : null; return { id: i.id, nombre: i.name, img: i.img, w, at: w.tipo === "at", marcas: Array.from({ length: w.disparos }, (_, n) => ({ n: n + 1, usada: n < w.usadas })), motivo: q?.motivo, prob: q?.prob ?? null, larga: q?.larga, bomba: w.categoria === "bomba", pod: w.categoria === "pod" }; }),
-      excede: s.peso > s.carga, capacidades: Object.entries(R.CAPACIDADES).map(([k, x]) => ({ k, ...x, ...s.capacidades[k] })), vns: [1, 2, 3].map(v => ({ v, ok: op.vn.includes(v), sel: v === vn, real: v === s.vn })), alts: [3, 2, 1].map(v => ({ v, ok: op.alt.includes(v), sel: v === alt, real: v === s.alt })), posc: op.posc(vn), giros,
+      excede: s.peso > s.carga, capacidades: Object.entries(R.CAPACIDADES).map(([k, x]) => ({ k, ...x, ...s.capacidades[k] })), vns: [1, 2, 3].map(v => ({ v, lleno: v <= s.vn, ok: op.vn.includes(v), sel: v === vn, real: v === s.vn })), alts: [3, 2, 1].map(v => ({ v, ok: op.alt.includes(v), sel: v === alt, real: v === s.alt })), posc: op.posc(vn), giros,
       especiales: listaEspeciales(a, { viento: cond.viento, sel }),
       listo: !!(sel.tpl || sel.especial), descontrol: ["perdida", "barrena"].includes(s.estado), derribado: s.estado === "derribado", talentoPA: !!N.talento(a, "concentracion"), talentoRonda: !!N.talento(a, "predestinado"), pas: Array.from({ length: s.paMax }, (_, i) => i < s.paQuedan), mejoras: s.mejoras.map(m => R.MEJORAS[m]?.letra + " " + R.MEJORAS[m]?.nombre).join(", "),
       pilotos: this.edicion ? game.actors.filter(x => x.type === "piloto" && x.system.vivo).map(x => ({ uuid: x.uuid, nombre: x.name, sel: x.uuid === s.piloto })) : [], rasgos: s.rasgos.map(k => R.RASGOS[k]).filter(Boolean) });
