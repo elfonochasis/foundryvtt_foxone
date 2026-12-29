@@ -1,41 +1,34 @@
 # Diseño de la interfaz de Fox One
 
-**Objeto:** la página de sistemas de una pantalla multifunción de cabina, encendida de noche: fósforo verde sobre cristal negro.
-**Receta:** Terminal. Recurso prestado: el esquema de sistemas de un avión real, con la silueta en el centro y cada Atributo unido a la parte de la que depende.
+**Objeto:** el hangar donde eliges avión antes de despegar: el caza iluminado en el centro, su rendimiento a la izquierda y lo que cuelga de los pilones a la derecha.
+**Inspiración:** las órdenes de Misión del manual (noche azul, banda roja, rótulos amarillos, marco de acero y naranja), las pantallas de hangar de los videojuegos de combate aéreo y los rótulos inclinados del cine de aviación. No se copia arte, logotipos ni marcas de ninguna obra.
 
 | Variable | Color | Función |
 |---|---|---|
-| `--t-fondo` / `--t-celda` | `#040b05` / `#071308` | Cristal y celdas pulsables |
-| `--t-linea` | `#24602c` | Líneas de la rejilla |
-| `--t-tenue` | `#64ad6a` | Etiquetas y texto secundario |
-| `--t-texto` | `#98dd9b` | Texto |
-| `--t-vivo` | `#b9ffb4` | Cifras y texto pulsable |
-| `--t-lleno` | `#86f28a` | Vídeo inverso: activo, elegido o listo |
-| `--t-alarma` | `#ff7a3d` | Solo daño, recurso agotado, radar apagado, exceso de Carga y derribo |
+| `--noche`, `--chapa`, `--acero` | `#060b16`, `#101c30`, `#15365c` | Fondo, tecla secundaria y tecla destacada |
+| `--banda` | rojos `#8d0f12` a `#c91812` | Solo títulos de ventana, retrato del chat y desastre |
+| `--rotulo` | `#ffe23a` | Título de sección, opción elegida y disparo posible |
+| `--accion` | `#ff6a1a` | La acción principal de cada ventana y los recursos que se gastan |
+| `--dano` | `#ff6a4d` | Daño, agotado y avisos |
+| `--texto`, `--tenue`, `--blanco` | `#d3e0ec`, `#a4bfd6`, `#ffffff` | Texto, secundario, cifras y nombres |
 
-- **Fuente:** B612 Mono, creada para pantallas de cabina. Cifras de lectura 32 px, Atributos 25 px, texto 14 px, mínimo 12 px.
-- **Borde:** celdas rectas y pegadas; cada línea se dibuja una vez. Sin tarjetas ni esquinas redondeadas.
-- **Corchetes de esquina:** los que enmarcan los números de página del manual. Solo en la tirada, la probabilidad, la Ronda y las barras sobre el mapa.
-- **Luz:** resplandor solo en el nombre. Líneas de barrido casi invisibles, sin parpadeo.
-- **Datos:** recursos en segmentos, unidades de arma en barras verticales, opciones en vídeo inverso. Un sistema dañado se rellena, y uno inutilizado lleva un aspa y su texto.
-- **Orden:** lecturas, Atributos y sistemas, blancos, navegación, armas, cabina, capacidades y notas.
-- **Arte:** la foto del caza, invertida y teñida por CSS; la silueta es la de su ficha (`assets/fichas`).
-- **Excepción de color:** las plantillas de giro conservan los colores del reglamento.
-- **Iconos:** game-icons.net, solo donde distinguen algo (insignias y Data Link).
-- **Prohibido:** un tercer color, otra fuente, la carcasa del monitor, texto técnico inventado.
-- **Descartado:** ámbar, que se confunde con la alarma; los 6 daños como lista aparte, que repetía los Atributos.
+- **Fuentes:** Saira Extra Condensed (nombres y cifras, 20 a 78 px) y Saira Condensed (texto, 16 px; mínimo 14 px).
+- **Borde:** chaflán a 45 grados, como las páginas del manual. Marco en `assets/marco.svg`. La esquina inferior derecha queda recta para el tirador de Foundry.
+- **Sesgo:** `skewX(-9deg)` en nombres, teclas y lecturas. El texto que se lee seguido va recto.
+- **Luz:** cenital, con el foco detrás del avión y la sombra debajo.
+- **Datos:** Atributos en barra sobre 20 con su sistema debajo; recursos en segmentos inclinados que se pulsan. El daño cambia color y texto; un sistema inutilizado raya además su barra.
+- **Arte:** los aviones de `assets/aviones`, recortados. Una imagen sin recortar también funciona, dentro de su recuadro.
+- **Excepción de color:** las plantillas de giro y las fichas azules y rojas son del reglamento.
 
-## De dónde sale cada ventana
-
-| Ventana | Referencia del manual |
+| Ventana | Referencia |
 |---|---|
-| ANJ | Perfiles de las tablas 12 a 33: Móvil, Operativo, CO, Estructura, Contramedidas, Armamento y Recompensa al pie |
-| Escuadrón | Hoja de Escuadrón: Base, Hangar, Miembros, Instalaciones por Clase e Historial de Combate |
-| Panel de Misión | Orden de Misión (Fecha, Condición, Dificultad, Área, Objetivo, Reglas) y Secuencia de Juego (1 Movimiento, 2 Cabina) |
-| Chat | Una lectura por tarjeta. Éxito en vídeo inverso; Daño Catastrófico en alarma; el fallo solo cambia el texto |
-| Barras del mapa | Mismas teclas que la Hoja de Caza |
-| Diarios | Tablas del manual en pantalla |
+| Hoja de Caza | Hangar. Orden de Atributos de la Hoja de Caza impresa |
+| ANJ | Perfiles de las tablas 12 a 33 |
+| Escuadrón | Hoja de Escuadrón: Base, Hangar, Miembros, Instalaciones por Clase, Historial de Combate |
+| Panel de Misión y diarios | Orden de Misión: banda roja, lema en plata, rótulos amarillos, recuadro blanco |
+| Chat | Comunicación de escuadrón: quién a la izquierda, tirada grande a la derecha, veredicto en banda |
 
-Las fichas y marcadores conservan sus colores azul y rojo, y las fotos de avión se tiñen con `--t-tinte`.
+- **Prohibido:** tarjetas redondeadas iguales, resplandor en el texto, amarillo como adorno, texto técnico inventado.
+- **Descartado:** pantalla de fósforo verde (v1.0.11 y 1.0.12); tablero analógico, denso y difícil de adaptar a ventanas pequeñas; expediente en papel, demasiado claro sobre el mapa.
 
 Todo el CSS está en `styles/foxone.css`.

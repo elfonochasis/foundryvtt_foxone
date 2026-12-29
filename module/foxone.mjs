@@ -46,7 +46,7 @@ const abiertas = () => [...foundry.applications.instances.values()].filter(a => 
 const refrescar = foundry.utils.debounce(() => { for (const a of abiertas()) if (!a.element.contains(document.activeElement) || !/^(INPUT|TEXTAREA|SELECT|PROSE-MIRROR)$/.test(document.activeElement.tagName)) a.render(); Vista.marcadores(); }, 120);
 for (const h of ["updateCombat", "createCombat", "deleteCombat", "updateScene", "createToken", "deleteToken", "updateToken", "updateActor", "updateItem", "createItem", "deleteItem"]) Hooks.on(h, refrescar);
 Hooks.on("targetToken", u => { if (u.id === game.user.id) refrescar(); });
-Hooks.once("ready", () => document.fonts.load('700 20px "B612 Mono"'));            // el lienzo no espera a las fuentes del CSS
+Hooks.once("ready", () => document.fonts.load('700 20px "Saira Condensed"'));            // el lienzo no espera a las fuentes del CSS
 Hooks.on("canvasReady", () => { Vista.preparar(); refrescar(); });
 Hooks.on("canvasTearDown", () => Barra.cerrar());
 Hooks.on(`${ID}.fx`, e => Vista.efecto(e));

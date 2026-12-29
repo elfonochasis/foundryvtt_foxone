@@ -9,7 +9,7 @@ import * as Auto from "./autopiloto.mjs";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const op = (o, v) => Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${n}</option>`).join("");
 export class Panel extends N.ConScroll(HandlebarsApplicationMixin(ApplicationV2)) {
-  static DEFAULT_OPTIONS = { id: "fox-panel", classes: ["fox-one", "fox-panel"], window: { title: "Panel de Misión", icon: "fa-solid fa-jet-fighter", resizable: true }, position: { width: 400, height: 660 },
+  static DEFAULT_OPTIONS = { id: "fox-panel", classes: ["fox-one", "fox-panel"], window: { title: "Panel de Misión", icon: "fa-solid fa-jet-fighter", resizable: true }, position: { width: 420, height: 720 },
     actions: { iniciar: M.iniciar, avanzar: function () { return this.ocupar(M.avanzar); }, terminar: async () => { if (await N.confirmar(null, "Terminar combate", "<p>Se borra la secuencia de Ronda. Las fichas se quedan en la escena.</p>", "Terminar", "Cancelar")) await game.combat?.delete(); },
       anj: function (e, t) { return this.ocupar(async () => { const d = A.siguiente(canvas.scene, N.fase(), t.dataset.bando); if (!d) return ui.notifications.info("No quedan ANJ por activar en esta fase."); d.object && canvas.animatePan({ ...d.object.center, duration: 250 }); await A.activarTurno(d); }); },
       auto: (e, t) => game.settings.set(N.ID, "anjAuto", t.dataset.modo), bots: () => dialogoBots(),

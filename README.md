@@ -91,6 +91,6 @@ npm test
 ## Créditos
 
 - Fox One: Air Combat Wargame, ilustraciones y mapas © Last Bullet Games. Proyecto de aficionados sin afiliación.
-- Ilustraciones de aviones a través de [Avioteca Táctica](https://avioteca-tactica.vercel.app/).
+- Ilustraciones de aviones a través de [Avioteca Táctica](https://avioteca-tactica.vercel.app/), con el fondo recortado.
 - Iconos de [game-icons.net](https://game-icons.net) (Lorc, Delapouite, DarkZaitzev, Cathelineau, Quoting), CC BY 3.0, recoloreados.
-- Tipografía B612 Mono (The B612 Project Authors), SIL OFL 1.1.
+- Tipografías Saira Condensed y Saira Extra Condensed (The Saira Project Authors), SIL OFL 1.1.
