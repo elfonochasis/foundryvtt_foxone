@@ -1,7 +1,8 @@
 {
   "id": "fox-one",
   "title": "Fox One: Air Combat Wargame",
-  "description": "Sistema no oficial para jugar a Fox One: Air Combat Wargame (Last Bullet Games) en Foundry VTT, en PvE, PvP y Campaña.",
+  "description": "Combate aéreo con Fox One: Air Combat Wargame: abanico de maniobras con su probabilidad, conos de ataque, misiles en vuelo, enemigos automáticos (PvE), bots para PvP y campaña.",
+  "media": [{"type": "setup", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_foxone/main/docs/capturas/caza.webp"}, {"type": "cover", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_foxone/main/docs/capturas/caza.webp"}, {"type": "screenshot", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_foxone/main/docs/capturas/caza.webp", "caption": "Hoja del caza con el abanico de maniobras y su probabilidad"}, {"type": "screenshot", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_foxone/main/docs/capturas/activo.webp", "caption": "Activo No Jugador (PvE)"}, {"type": "screenshot", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_foxone/main/docs/capturas/arma.webp", "caption": "Ficha de arma"}, {"type": "screenshot", "url": "https://raw.githubusercontent.com/elfonochasis/foundryvtt_foxone/main/docs/capturas/escuadron-y-piloto.webp", "caption": "Escuadrón y piloto"}],
   "version": "1.0.0",
   "compatibility": { "minimum": "13", "verified": "14" },
   "authors": [{ "name": "Elfonochasis" }],

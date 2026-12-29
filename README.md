@@ -8,6 +8,12 @@
 
 Sistema no oficial para jugar a **Fox One: Air Combat Wargame** (Last Bullet Games) en Foundry VTT 14, compatible con la 13. Cubre PvE, PvP (Alpha 1.2) y Campaña.
 
+## Capturas
+
+<p align="center"><img src="docs/capturas/caza.webp" alt="Hoja del caza con el abanico de maniobras y su probabilidad" width="720"></p>
+<p align="center"><img src="docs/capturas/activo.webp" alt="Activo No Jugador (PvE)" width="360"> <img src="docs/capturas/arma.webp" alt="Ficha de arma" width="360"></p>
+<p align="center"><img src="docs/capturas/escuadron-y-piloto.webp" alt="Escuadrón y piloto" width="720"></p>
+
 ## Instalación
 
 Foundry → Sistemas de juego → Instalar sistema → URL del manifiesto:
@@ -87,6 +93,8 @@ npm test
 ```
 
 `tools/assets.py <game-icons>` regenera iconos y fichas.
+
+Las capturas de `docs/capturas` se generan sin Foundry, con las plantillas reales y los datos de los compendios: `npm install --no-save handlebars jsdom playwright` y `node tools/capturas/capturar.mjs` (Chrome o Chromium; ruta en `CHROME` si no se encuentra). Qué se captura está en `tools/capturas/capturas.config.mjs`.
 
 ## Créditos
 
