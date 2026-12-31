@@ -19,8 +19,8 @@ const enriquecer = (h, d) => foundry.applications.ux.TextEditor.implementation.e
 
 class HojaActor extends N.ConScroll(HandlebarsApplicationMixin(ActorSheetV2)) {
   static DEFAULT_OPTIONS = { classes: ["fox-one", "fox-hoja"], window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false }, position: { width: 880, height: 820 },
-    actions: { verImagen: function () { new foundry.applications.apps.ImagePopout({ src: this.actor.img, window: { title: this.actor.name } }).render(true); }, bando: function (e, t) { return this.actor.update({ "system.bando": t.dataset.bando }); },
-      abrir: (e, t) => C.doc(t.dataset.uuid)?.sheet.render(true), item: function (e, t) { this.actor.items.get(t.closest("[data-item]").dataset.item)?.sheet.render(true); }, borrarItem: function (e, t) { this.actor.items.get(t.closest("[data-item]").dataset.item)?.delete(); } } };
+    actions: { verImagen: function () { new foundry.applications.apps.ImagePopout({ src: this.actor.img, window: { title: this.actor.name } }).render({ force: true }); }, bando: function (e, t) { return this.actor.update({ "system.bando": t.dataset.bando }); },
+      abrir: (e, t) => C.doc(t.dataset.uuid)?.sheet.render({ force: true }), item: function (e, t) { this.actor.items.get(t.closest("[data-item]").dataset.item)?.sheet.render({ force: true }); }, borrarItem: function (e, t) { this.actor.items.get(t.closest("[data-item]").dataset.item)?.delete(); } } };
   async _prepareContext(o) { const c = await super._prepareContext(o), a = this.actor; return { ...c, actor: a, s: a.system, editable: this.isEditable, gm: game.user.isGM, notas: await enriquecer(a.system.notas, a), bandos: ["azul", "rojo"].map(b => ({ b, activo: a.system.bando === b })) }; }
   get ficha() { return N.ficha(this.actor); }
   /** Ejecuta una acción sobre la ficha; evita dobles clics mientras se resuelve */
@@ -98,7 +98,7 @@ const rasgo = (a, k) => a.update({ "system.rasgos": a.system.rasgos.includes(k) 
 HojaCaza.DEFAULT_OPTIONS.actions.rasgo = function (e, t) { return rasgo(this.actor, t.dataset.rasgo); };
 
 export class HojaPiloto extends HojaActor {
-  static DEFAULT_OPTIONS = { classes: ["hoja-piloto"], position: { width: 760, height: 760 }, actions: { insignia: function (e, t) { const k = t.dataset.k; return this.actor.update({ [`system.insignias.${k}`]: !this.actor.system.insignias[k] }); }, talentoUsado: function () { return this.actor.update({ "system.talentoUsado": !this.actor.system.talentoUsado }); }, supervivencia: function () { return C.tirarSupervivencia(C.doc(this.actor.system.escuadron), this.actor); }, retrato: function () { return new foundry.applications.apps.FilePicker.implementation({ type: "image", current: this.actor.img, callback: p => this.actor.update({ img: p }) }).render(true); } } };
+  static DEFAULT_OPTIONS = { classes: ["hoja-piloto"], position: { width: 760, height: 760 }, actions: { insignia: function (e, t) { const k = t.dataset.k; return this.actor.update({ [`system.insignias.${k}`]: !this.actor.system.insignias[k] }); }, talentoUsado: function () { return this.actor.update({ "system.talentoUsado": !this.actor.system.talentoUsado }); }, supervivencia: function () { return C.tirarSupervivencia(C.doc(this.actor.system.escuadron), this.actor); }, retrato: function () { return new foundry.applications.apps.FilePicker.implementation({ type: "image", current: this.actor.img, callback: p => this.actor.update({ img: p }) }).render({ force: true }); } } };
   static PARTS = { hoja: { template: tpl("piloto") } };
   async _prepareContext(o) { const c = await super._prepareContext(o), s = this.actor.system; return Object.assign(c, { talentos: Object.entries(R.TALENTOS).map(([k, t]) => ({ k, ...t, sel: s.talento === k })), insignias: Object.entries(R.INSIGNIAS).map(([k, i]) => ({ k, ...i, tiene: s.insignias[k] })), escuadron: C.doc(s.escuadron), atrs: { "": "Ninguno", ...R.ATR } }); }
 }

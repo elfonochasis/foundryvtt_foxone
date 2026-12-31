@@ -19,7 +19,7 @@ export async function incorporar(e, a) {
   return e.update({ "system.hangar": [...e.system.hangar, a.uuid] });
 }
 export async function alistar(e, a) { if (e.system.pilotos.includes(a.uuid)) return; await a.update({ "system.escuadron": e.uuid }); return e.update({ "system.pilotos": [...e.system.pilotos, a.uuid] }); }
-export async function nuevoPiloto(e) { const a = await Actor.implementation.create({ name: "Nuevo piloto", type: "piloto", img: N.icono("piloto"), folder: e.folder?.id ?? null, ownership: e.ownership, system: { escuadron: e.uuid } }); await alistar(e, a); a.sheet.render(true); }
+export async function nuevoPiloto(e) { const a = await Actor.implementation.create({ name: "Nuevo piloto", type: "piloto", img: N.icono("piloto"), folder: e.folder?.id ?? null, ownership: e.ownership, system: { escuadron: e.uuid } }); await alistar(e, a); a.sheet.render({ force: true }); }
 export const quitar = (e, campo, u) => e.update({ [`system.${campo}`]: e.system[campo].filter(x => x !== u) });
 const intacto = a => a.system.blindaje.value >= a.system.blindaje.max && R.SISTEMAS.every(s => !a.system.estructura[s.id].n);
 export async function vender(e, a) {
