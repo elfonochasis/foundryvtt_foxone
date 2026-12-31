@@ -1,5 +1,5 @@
 node_modules
-packs
+/packs/
 *.zip
 _ui_*.html
 package-lock.json

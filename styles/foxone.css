@@ -169,3 +169,8 @@
 @container hangar (max-width: 560px) {
   .hangar .atributos ul { grid-template-columns: 1fr; } .hangar.caza .lecturas > :nth-child(n + 4) { grid-column: span 6; } .hangar:is(.piloto, .activo) .cubierta { grid-template-columns: 1fr; } .hangar.escuadron > .lecturas, .hangar.activo .lecturas { grid-template-columns: 1fr 1fr; } .hangar .banda { flex-wrap: wrap; padding-block: 8px; } .hangar .banda .lado { margin: 0; padding: 0; background: none; clip-path: none; }
 }
+
+/* Texto largo de un <prose-mirror toggled> cerrado: que crezca con la hoja en vez de quedarse en un recuadro con su propio scroll. */
+prose-mirror.inactive { height: auto; overflow: visible; }
+prose-mirror.inactive > .editor-content { position: relative; height: auto; overflow: visible; inset: auto; }
+prose-mirror.active { min-height: 260px; }
