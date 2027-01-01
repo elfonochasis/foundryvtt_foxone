@@ -4,6 +4,7 @@ import * as R from "./reglas.mjs";
 import * as N from "./nucleo.mjs";
 import * as J from "./juego.mjs";
 import { pronostico } from "./chequeo.mjs";
+import { t as tr } from "./i18n.mjs";
 const T = d => d.actor.system, cerca = (d, L) => { const p = N.pieza(d); return L.map(o => ({ o, d: G.distancia(p, N.pieza(o)) })).sort((a, b) => a.d - b.d); };
 const vuelaComoCaza = d => d.actor.type === "caza" || ["dron", "pesado"].includes(T(d).cat);
 const uuid = u => { try { const d = u ? fromUuidSync(u) : null; return N.enJuego(d) ? d : null; } catch { return null; } };
@@ -22,7 +23,7 @@ function destino(d) {                                                          /
   if (!["desplazarse", "patrulla"].includes(s.objetivo.tipo) || !P.length || uuid(s.alEncuentro)) return null;
   return { x: P[0].x / k, y: P[0].y / k };
 }
-async function llegada(d) { const s = T(d), q = destino(d); if (!q || G.dist(N.pieza(d), q) > 15) return; const [p, ...r] = s.objetivo.puntos; await d.actor.update({ "system.objetivo.puntos": s.objetivo.tipo === "patrulla" ? [...r, p] : r }); await N.tarjeta({ actor: d.actor, titulo: d.name, sub: "Alcanza su Punto de Ruta." }); }
+async function llegada(d) { const s = T(d), q = destino(d); if (!q || G.dist(N.pieza(d), q) > 15) return; const [p, ...r] = s.objetivo.puntos; await d.actor.update({ "system.objetivo.puntos": s.objetivo.tipo === "patrulla" ? [...r, p] : r }); await N.tarjeta({ actor: d.actor, titulo: d.name, sub: tr("fox-one.UI.AlcanzaSuPuntoDeRuta") }); }
 const hacia = (act, obj) => act + Math.sign(obj - act);
 
 /** Plantilla que mejor encara al punto; a igual encaramiento, la que más se acerca */
@@ -32,7 +33,7 @@ export function mejorPlantilla(p, vn, punto, colores) {
 export async function mover(d) {
   const s = T(d), p = N.pieza(d); if (s.turno.movido) return;
   if (d.actor.type === "caza" && s.estado !== "vuelo") { await J.recuperar(d, N.esBot(d.actor) && s.fuel.value > 0); return T(d).estado === "vuelo" && !T(d).turno.movido ? mover(d) : undefined; }   // tras la Pérdida sigue volando a VN 1
-  if (s.cat === "globo") { const alt = s.alt - 1; await d.actor.update({ "system.alt": Math.max(0, alt), "system.turno.movido": true }); if (alt <= 0) { await d.update({ hidden: true }); await N.tarjeta({ actor: d.actor, titulo: d.name, sub: "Toca tierra y ya no puede ser destruido." }); } return; }
+  if (s.cat === "globo") { const alt = s.alt - 1; await d.actor.update({ "system.alt": Math.max(0, alt), "system.turno.movido": true }); if (alt <= 0) { await d.update({ hidden: true }); await N.tarjeta({ actor: d.actor, titulo: d.name, sub: tr("fox-one.UI.TocaTierraYYaNoPuede") }); } return; }
   if (d.actor.type === "activo" && !s.movil.tiene) return;
   if (N.esBot(d.actor)) return moverBot(d);
   const o = blancoDe(d), q = destino(d), punto = q ?? (o && N.pieza(o)); if (!punto) return d.actor.update({ "system.turno.movido": true });

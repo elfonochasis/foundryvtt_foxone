@@ -12,22 +12,23 @@ import { abrirBarra, barraDe } from "./cabina.mjs";
 import * as Auto from "./autopiloto.mjs";
 import { Panel, panel } from "./panel.mjs";
 import { registrarSoporte } from "./soporte.mjs";
+import { t as tr, D as Dtxt } from "./i18n.mjs";
 
-registrarSoporte({ id: "fox-one", tipo: "system", titulo: "Fox One: Air Combat Wargame", repo: "https://github.com/elfonochasis/foundryvtt_foxone" });
+registrarSoporte({ id: "fox-one", tipo: "system", titulo: Dtxt("fox-one.Datos._.FoxOneAirCombatWargame", "Fox One: Air Combat Wargame"), repo: "https://github.com/elfonochasis/foundryvtt_foxone" });
 
 const { ID } = N;
 
 Hooks.once("init", () => {
   const aj = (k, name, hint, type, def, extra = {}) => game.settings.register(ID, k, { name, hint, scope: "world", config: true, type, default: def, ...extra });
-  aj("modo", "Modo de juego", "PvE: contra ANJ. PvP: Manual PvP Alpha 1.2 (Iniciativa, sin vista previa de plantillas, sin Eyección, ataque simultáneo).", String, "pve", { choices: { pve: "PvE", pvp: "PvP" }, onChange: () => { refrescar(); Auto.revisar(); } });
-  aj("anjAuto", "Movimiento automático de los ANJ (PvE)", "Los ANJ se activan solos en su turno, según la secuencia del Reglamento: jugador, ANJ enemigo más cercano y ANJ aliado. También se cambia en el Panel de Misión.", String, "no", { choices: Auto.MODOS, onChange: () => { refrescar(); Auto.revisar(); } });
-  aj("autoPausa", "Pausa entre activaciones automáticas (segundos)", "Tiempo que esperan los ANJ y los bots antes de actuar.", Number, 1, { range: { min: 0, max: 5, step: 0.5 } });
-  aj("misilAuto", "Guiado automático de misiles", "El sistema elige la Plantilla de Rumbo de los misiles de los jugadores en vez de preguntar al atacante.", Boolean, false);
-  aj("sinDialogo", "Chequeos rápidos", "Tira sin abrir el diálogo de chequeo. No podrás declarar capacidades de un solo uso ni ajustes situacionales.", Boolean, false, { scope: "client" });
-  aj("vueloAuto", "Barra automática en tu turno", "Cuando te toca, selecciona tu siguiente caza y abre la barra de vuelo o de cabina sobre el mapa.", Boolean, true, { scope: "client" });
-  aj("efectos", "Efectos de combate", "Disparos, misiles, Contramedidas, radar e impactos animados sobre el mapa.", Boolean, true, { scope: "client" });
-  aj("faseAuto", "Avance automático de Fase", "Cuando todos han actuado, el sistema pasa solo a la siguiente Fase o Ronda. Se detiene en la última Ronda o si un bando se queda sin unidades.", Boolean, true, { onChange: () => Auto.revisar() });
-  aj("panelInicio", "Abrir el Panel de Misión al entrar", "", Boolean, true, { scope: "client" });
+  aj("modo", tr("fox-one.UI.ModoDeJuego"), tr("fox-one.UI.PveContraAnjPvpManualPvp"), String, "pve", { choices: { pve: "PvE", pvp: "PvP" }, onChange: () => { refrescar(); Auto.revisar(); } });
+  aj("anjAuto", tr("fox-one.UI.MovimientoAutomaticoDeLosAnjPve"), tr("fox-one.UI.LosAnjSeActivanSolosEn"), String, "no", { choices: Auto.MODOS, onChange: () => { refrescar(); Auto.revisar(); } });
+  aj("autoPausa", tr("fox-one.UI.PausaEntreActivacionesAutomaticasSegundo"), tr("fox-one.UI.TiempoQueEsperanLosAnjY"), Number, 1, { range: { min: 0, max: 5, step: 0.5 } });
+  aj("misilAuto", tr("fox-one.UI.GuiadoAutomaticoDeMisiles"), tr("fox-one.UI.ElSistemaEligeLaPlantillaDe"), Boolean, false);
+  aj("sinDialogo", tr("fox-one.UI.ChequeosRapidos"), tr("fox-one.UI.TiraSinAbrirElDialogoDe"), Boolean, false, { scope: "client" });
+  aj("vueloAuto", tr("fox-one.UI.BarraAutomaticaEnTuTurno"), tr("fox-one.UI.CuandoTeTocaSeleccionaTuSiguiente"), Boolean, true, { scope: "client" });
+  aj("efectos", tr("fox-one.UI.EfectosDeCombate"), tr("fox-one.UI.DisparosMisilesContramedidasRadarEImpact"), Boolean, true, { scope: "client" });
+  aj("faseAuto", tr("fox-one.UI.AvanceAutomaticoDeFase"), tr("fox-one.UI.CuandoTodosHanActuadoElSistema"), Boolean, true, { onChange: () => Auto.revisar() });
+  aj("panelInicio", tr("fox-one.UI.AbrirElPanelDeMisionAl"), "", Boolean, true, { scope: "client" });
   CONFIG.Actor.dataModels = { caza: D.CazaData, activo: D.ActivoData, piloto: D.PilotoData, escuadron: D.EscuadronData };
   CONFIG.Item.dataModels = { arma: D.ArmaData };
   CONFIG.Actor.trackableAttributes = { caza: { bar: ["blindaje", "fuel", "bengalas", "chaff"], value: ["vn", "alt"] }, activo: { bar: ["estr"], value: ["alt"] } };
@@ -35,7 +36,7 @@ Hooks.once("init", () => {
   N.registrarConsultas();
   const { DocumentSheetConfig: S } = foundry.applications.apps, reg = (doc, hoja, types, label) => S.registerSheet(doc, ID, hoja, { types, makeDefault: true, label });
   S.unregisterSheet(Actor, "core", foundry.appv1.sheets.ActorSheet); S.unregisterSheet(Item, "core", foundry.appv1.sheets.ItemSheet);
-  reg(Actor, H.HojaCaza, ["caza"], "Hoja de Caza"); reg(Actor, H.HojaActivo, ["activo"], "Hoja de ANJ"); reg(Actor, H.HojaPiloto, ["piloto"], "Hoja de Piloto"); reg(Actor, H.HojaEscuadron, ["escuadron"], "Hoja de Escuadrón"); reg(Item, H.HojaArma, ["arma"], "Hoja de Arma");
+  reg(Actor, H.HojaCaza, ["caza"], tr("fox-one.UI.HojaDeCaza")); reg(Actor, H.HojaActivo, ["activo"], tr("fox-one.UI.HojaDeAnj")); reg(Actor, H.HojaPiloto, ["piloto"], tr("fox-one.UI.HojaDePiloto")); reg(Actor, H.HojaEscuadron, ["escuadron"], tr("fox-one.UI.HojaDeEscuadron")); reg(Item, H.HojaArma, ["arma"], tr("fox-one.UI.HojaDeArma"));
   Handlebars.registerHelper("fox-gi", n => new Handlebars.SafeString(`<i class="gi" style="mask-image:url(${N.icono(n)})" aria-hidden="true"></i>`)); Handlebars.registerHelper("fox-eq", (a, b) => a === b);
   game.foxone = { panel, volar: abrirBarra, maniobrar: J.maniobrar, atacar: J.atacar, danar: J.danar, danoEstructural: J.danoEstructural, desplegar: M.desplegar, batallaLibre: M.batallaLibre, activarANJ: A.activar, reponer: C.reponer };
 });
@@ -64,7 +65,7 @@ const seguir = foundry.utils.debounce(() => {
 }, 700);
 for (const h of ["updateCombat", "updateActor", "canvasReady", "pauseGame"]) Hooks.on(h, seguir);
 Hooks.on("controlToken", autoBarra); Hooks.on("updateCombat", (c, ch) => { if (ch.round !== undefined || ch.flags?.[ID]?.fase) autoBarra(); });
-Hooks.on("renderTokenHUD", (hud, html) => { const d = hud.object?.document, raiz = html instanceof HTMLElement ? html : html[0]; if (!d || !barraDe(d)) return; const b = document.createElement("button"); b.type = "button"; b.className = "control-icon"; b.dataset.tooltip = "Actuar: barra de vuelo o de cabina"; b.innerHTML = `<i class="fa-solid fa-jet-fighter-up" inert></i>`; b.addEventListener("click", () => { hud.close(); abrirBarra(d); }); raiz.querySelector(".col.left")?.append(b); });
+Hooks.on("renderTokenHUD", (hud, html) => { const d = hud.object?.document, raiz = html instanceof HTMLElement ? html : html[0]; if (!d || !barraDe(d)) return; const b = document.createElement("button"); b.type = "button"; b.className = "control-icon"; b.dataset.tooltip = tr("fox-one.UI.ActuarBarraDeVueloODe"); b.innerHTML = `<i class="fa-solid fa-jet-fighter-up" inert></i>`; b.addEventListener("click", () => { hud.close(); abrirBarra(d); }); raiz.querySelector(".col.left")?.append(b); });
 Hooks.on("drawToken", t => Vista.distintivos(t));
 Hooks.on("updateActor", (a, ch) => { for (const t of a.getActiveTokens()) Vista.distintivos(t); });
 Hooks.on("updateActor", (a, ch, o, uid) => { if (uid === game.user.id && foundry.utils.hasProperty(ch, "system.bando")) H.cambioBando(a); });
@@ -81,16 +82,16 @@ Hooks.on("preCreateActor", (a, datos) => {
 Hooks.on("preCreateItem", item => {
   const a = item.parent; if (!a || item.type !== "arma") return;
   if (["piloto", "escuadron"].includes(a.type)) return false; if (a.type !== "caza") return;
-  if (a.items.filter(i => i.type === "arma").length >= 6) { N.aviso("La Hoja de Caza solo tiene 6 ranuras de Armamento."); return false; }
-  if (a.system.peso + item.system.peso > a.system.carga) { N.aviso(`${item.name} supera la Carga: ${a.system.peso + item.system.peso} de ${a.system.carga}.`); return false; }
+  if (a.items.filter(i => i.type === "arma").length >= 6) { N.aviso(tr("fox-one.UI.LaHojaDeCazaSoloTiene")); return false; }
+  if (a.system.peso + item.system.peso > a.system.carga) { N.aviso(tr("fox-one.UI.NameSuperaLaCargaPesoDe", { name: item.name, peso: a.system.peso + item.system.peso, carga: a.system.carga })); return false; }
 });
 Hooks.on("preUpdateActor", (a, ch) => { const r = foundry.utils.getProperty(ch, "system.radar.objetivos"); if (r && a.type === "caza" && r.length > a.system.maxFijados) return false; });
 
 /* --- Accesos: controles de escena, atajo y directorio --- */
-Hooks.on("getSceneControlButtons", c => { const t = c.tokens?.tools; if (t) t.foxpanel = { name: "foxpanel", title: "Panel de Misión (Fox One)", icon: "fa-solid fa-jet-fighter", button: true, order: 90, visible: true, onChange: () => panel() }; });
+Hooks.on("getSceneControlButtons", c => { const t = c.tokens?.tools; if (t) t.foxpanel = { name: "foxpanel", title: tr("fox-one.UI.PanelDeMisionFoxOne"), icon: "fa-solid fa-jet-fighter", button: true, order: 90, visible: true, onChange: () => panel() }; });
 Hooks.once("init", () => {
-  game.keybindings.register(ID, "panel", { name: "Abrir el Panel de Misión", editable: [{ key: "KeyM", modifiers: ["Shift"] }], onDown: () => { panel(); return true; } });
-  game.keybindings.register(ID, "vuelo", { name: "Abrir o cerrar la barra de vuelo o de cabina del caza seleccionado", editable: [{ key: "KeyV", modifiers: ["Shift"] }], onDown: () => { const t = canvas.tokens.controlled[0]; if (Barra.ficha) Barra.cerrar(); else if (t) abrirBarra(t.document); return !!t; } });
-  game.keybindings.register(ID, "cono", { name: "Mostrar el Cono de Ataque de la ficha seleccionada", editable: [{ key: "KeyC", modifiers: ["Shift"] }], onDown: () => { const t = canvas.tokens.controlled[0]; if (t) Vista.cono(t.document, 0, 3000); return !!t; } });
+  game.keybindings.register(ID, "panel", { name: tr("fox-one.UI.AbrirElPanelDeMision"), editable: [{ key: "KeyM", modifiers: ["Shift"] }], onDown: () => { panel(); return true; } });
+  game.keybindings.register(ID, "vuelo", { name: tr("fox-one.UI.AbrirOCerrarLaBarraDe"), editable: [{ key: "KeyV", modifiers: ["Shift"] }], onDown: () => { const t = canvas.tokens.controlled[0]; if (Barra.ficha) Barra.cerrar(); else if (t) abrirBarra(t.document); return !!t; } });
+  game.keybindings.register(ID, "cono", { name: tr("fox-one.UI.MostrarElConoDeAtaqueDe"), editable: [{ key: "KeyC", modifiers: ["Shift"] }], onDown: () => { const t = canvas.tokens.controlled[0]; if (t) Vista.cono(t.document, 0, 3000); return !!t; } });
 });
 Hooks.on("hotbarDrop", (b, d, slot) => { if (d.type !== "Item") return; fromUuid(d.uuid).then(async i => { if (i?.type !== "arma" || !i.parent) return; const m = await Macro.implementation.create({ name: i.name, type: "script", img: i.img, command: `const i = await fromUuid("${d.uuid}"); const f = i.parent.token ?? i.parent.getActiveTokens(true, true)[0]; if (f) game.foxone.atacar(f, i, game.user.targets.first()?.document);` }); await game.user.assignHotbarMacro(m, slot); }); return false; });

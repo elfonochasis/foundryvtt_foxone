@@ -4,6 +4,7 @@ import * as G from "./geometria.mjs";
 import * as R from "./reglas.mjs";
 import * as N from "./nucleo.mjs";
 import { misilesPendientes } from "./juego.mjs";
+import { t as tr } from "./i18n.mjs";
 const { ID } = N;
 
 export const fichaSrc = (actor, bando = actor.system.bando) => { const s = actor.system, t = bando === "rojo" ? "roja" : bando === "gris" ? "gris" : "azul"; return `systems/${ID}/assets/fichas/${actor.type === "caza" ? `caza-${R.letra(s.clase || "C").toLowerCase()}` : actor.getFlag(ID, "icono") ?? "instalacion"}-${t}.svg`; };
@@ -11,8 +12,8 @@ export const fichaSrc = (actor, bando = actor.system.bando) => { const s = actor
 /* ============ Ronda ============ */
 const TURNO0 = { movido: false, actuado: false, ews: false }, TURNO_CAZA = { ...TURNO0, pa: 0, ataques: 0, categoria: "", extraPA: false, sinPA: false, sinNaranja: false, defensa: 0, avPen: 0, predestinado: false, respuesta: "", enCurso: false };
 export async function iniciar() {
-  if (!canvas.scene) return N.aviso("Abre una escena antes de empezar.");
-  const F = N.fichas(canvas.scene); if (!F.length) return N.aviso("Coloca las fichas en la escena antes de empezar.");
+  if (!canvas.scene) return N.aviso(tr("fox-one.UI.AbreUnaEscenaAntesDeEmpezar"));
+  const F = N.fichas(canvas.scene); if (!F.length) return N.aviso(tr("fox-one.UI.ColocaLasFichasEnLaEscena"));
   const c = game.combat ?? await Combat.implementation.create({ scene: canvas.scene.id, active: true }), faltan = F.filter(d => !c.combatants.some(x => x.tokenId === d.id));
   if (faltan.length) await c.createEmbeddedDocuments("Combatant", faltan.map(d => ({ tokenId: d.id, sceneId: canvas.scene.id, actorId: d.actorId, initiative: 0 })));
   await enTransicion(c, async () => {
@@ -26,7 +27,7 @@ async function enTransicion(c, fn) { await c.setFlag(ID, "transicion", true); tr
 async function iniciativa(c) {
   const a = await N.dados("1d20"); let b = await N.dados("1d20"); while (b.total === a.total) b = await N.dados("1d20");
   const gana = a.total > b.total ? "azul" : "rojo"; await c.setFlag(ID, "iniciativaImpar", gana);
-  await N.tarjeta({ titulo: "Iniciativa", sub: `Azul ${a.total}, Rojo ${b.total}`, resultado: `El bando ${gana} elige color y quién tiene la Iniciativa en las Rondas impares`, texto: "Se asigna al ganador; cámbialo en el Panel de Misión si decide lo contrario.", rolls: [a.roll, b.roll] });
+  await N.tarjeta({ titulo: tr("fox-one.UI.Iniciativa"), sub: tr("fox-one.UI.AzulTotalRojoTotal2", { total: a.total, total2: b.total }), resultado: tr("fox-one.UI.ElBandoGanaEligeColorY", { gana }), texto: tr("fox-one.UI.SeAsignaAlGanadorCambialoEn"), rolls: [a.roll, b.roll] });
 }
 async function limpiar(escena, todo = false) {
   for (const d of escena.tokens.filter(t => t.actor && ["caza", "activo"].includes(t.actor.type))) await d.actor.update({ "system.turno": { ...(d.actor.type === "caza" ? TURNO_CAZA : TURNO0), ...(todo ? { ewd: false, ...(d.actor.type === "caza" ? { ewsd: false } : {}) } : {}) } });
@@ -48,14 +49,14 @@ export async function avanzar({ auto = false } = {}) {
   const c = N.combate(); if (!c) return iniciar();
   const escena = canvas.scene, f = N.fase(), F = N.fichas(escena), pend = F.filter(d => !N.pvp() || d.actor.type === "caza").filter(d => f === "movimiento" ? !d.actor.system.turno.movido && (d.actor.type === "caza" || d.actor.system.movil.tiene) : !d.actor.system.turno.actuado && (d.actor.type === "caza" ? d.actor.system.paQuedan > 0 : d.actor.system.operativo));
   if (auto && pend.length) return false;
-  if (pend.length && !await N.confirmar(null, "Faltan activaciones", `<p>${pend.length} ${pend.length === 1 ? "Activo no ha" : "Activos no han"} actuado: ${pend.map(d => N.esc(d.name)).join(", ")}.</p>`, "Avanzar igualmente", "Volver")) return;
+  if (pend.length && !await N.confirmar(null, tr("fox-one.UI.FaltanActivaciones"), `<p>${tr("fox-one.UI.LengthPActuadoP2", { length: pend.length, p: pend.length === 1 ? tr("fox-one.UI.ActivoNoHa") : tr("fox-one.UI.ActivosNoHan"), p2: pend.map(d => N.esc(d.name)).join(", ") })}</p>`, tr("fox-one.UI.AvanzarIgualmente"), "Volver")) return;
   await enTransicion(c, () => cambiarFase(c, escena, f)); return true;
 }
 async function cambiarFase(c, escena, f) {
   if (f === "movimiento") {
     await misilesPendientes(escena); await c.setFlag(ID, "fase", "cabina");
     for (const d of N.fichas(escena)) if (d.actor.system.turno.ewd || d.actor.system.turno.ewsd) await d.actor.update({ "system.turno.ewd": false, ...(d.actor.type === "caza" ? { "system.turno.ewsd": false } : {}) });
-    return N.tarjeta({ titulo: "Fase de Cabina", sub: `Ronda ${c.round}. Cada caza dispone de 2 PA: selecciónalo para ver sus blancos y armas.` });
+    return N.tarjeta({ titulo: tr("fox-one.UI.FaseDeCabina"), sub: tr("fox-one.UI.RondaRoundCadaCazaDisponeDe", { round: c.round }) });
   }
   await limpiar(escena); await c.setFlag(ID, "fase", "movimiento"); await c.update({ round: c.round + 1, turn: 0 }); return inicioRonda(c.round);
 }
@@ -63,15 +64,15 @@ async function inicioRonda(r) {
   const e = canvas.scene, c = N.condiciones(e), m = MISIONES[c.mision], avisos = [], fin = ultimaRonda(e);
   for (const d of N.fichas(e).filter(d => d.actor.system.cat === "globo" && r > 1)) { const alt = d.actor.system.alt - 1; await d.actor.update({ "system.alt": Math.max(0, alt), "system.turno.movido": true }); if (alt <= 0) { await d.update({ hidden: true }); avisos.push(`${d.name} toca tierra.`); } }
   if (c.mision === "broadsword") for (const d of N.fichas(e).filter(d => d.getFlag(ID, "globo"))) { const alt = d.actor.system.alt - 1; await d.actor.update({ "system.alt": Math.max(0, alt), "system.turno.movido": true, "system.turno.actuado": true }); if (alt <= 0) await d.unsetFlag(ID, "globo"); }
-  if (c.mision === "pathfinder") { const t = await N.dados("1d6"), k = t.total <= 3 ? "" : t.total <= 5 ? "leve" : "violenta"; await e.setFlag(ID, "condiciones", { ...c, arena: k }); avisos.push(`Tormenta de Arena (${t.total}): ${k === "" ? "tranquilo" : k === "leve" ? "Cobertura para los ANJ en tierra" : "sin disparos a tierra a Larga Distancia"}.`); }
-  if (m?.globos && r % 2 === 0 && r <= 6) { const t = await N.dados("1d6"); if (t.total >= 4) { const p = await posicionAleatoria(e); await colocar(e, "globo", { ...p, bando: "gris" }); avisos.push(`Aparece un Globo de Recompensa (${t.total}).`); } }
+  if (c.mision === "pathfinder") { const t = await N.dados("1d6"), k = t.total <= 3 ? "" : t.total <= 5 ? "leve" : "violenta"; await e.setFlag(ID, "condiciones", { ...c, arena: k }); avisos.push(tr("fox-one.UI.TormentaDeArenaTotalP", { total: t.total, p: k === "" ? tr("fox-one.UI.Tranquilo") : k === "leve" ? tr("fox-one.UI.CoberturaParaLosAnjEnTierra") : tr("fox-one.UI.SinDisparosATierraALarga") })); }
+  if (m?.globos && r % 2 === 0 && r <= 6) { const t = await N.dados("1d6"); if (t.total >= 4) { const p = await posicionAleatoria(e); await colocar(e, "globo", { ...p, bando: "gris" }); avisos.push(tr("fox-one.UI.ApareceUnGloboDeRecompensaTotal", { total: t.total })); } }
   const ref = m?.ref[r], L = Array.isArray(ref) ? ref : ref?.[c.dificultad];
-  if (L?.length) { await refuerzos(e, L, m, c, r); avisos.push(`Refuerzos: ${L.map(k => nombreDe(k.replace("*", ""), c)).join(", ")}.`); }
-  if (N.pvp() && c.escenario === "suministros") { const libre = !N.fichas(e).some(d => d.actor.system.cat === "globo" && G.dist(N.pieza(d), centro(e)) < 20); for (let i = 0; i < 2; i++) await colocar(e, "globo", { ...(i === 0 && libre ? centro(e) : await posicionAleatoria(e)), alt: 4, bando: "gris" }); avisos.push("Se colocan 2 Globos a Alt 4."); }
+  if (L?.length) { await refuerzos(e, L, m, c, r); avisos.push(tr("fox-one.UI.RefuerzosP", { p: L.map(k => nombreDe(k.replace("*", ""), c)).join(", ") })); }
+  if (N.pvp() && c.escenario === "suministros") { const libre = !N.fichas(e).some(d => d.actor.system.cat === "globo" && G.dist(N.pieza(d), centro(e)) < 20); for (let i = 0; i < 2; i++) await colocar(e, "globo", { ...(i === 0 && libre ? centro(e) : await posicionAleatoria(e)), alt: 4, bando: "gris" }); avisos.push(tr("fox-one.UI.SeColocan2GlobosAAlt")); }
   // Refuerzos y Globos entran ya activados: no cuentan como turnos de la secuencia PvE
   const cuenta = k => Object.fromEntries(["enemigo", "aliado"].map(b => [b, e.tokens.filter(d => rolDe(d) === b && d.actor.system.turno[k]).length])); await N.combate()?.setFlag(ID, "previos", { movimiento: cuenta("movido"), cabina: cuenta("actuado") });
-  if (fin && r === fin) avisos.push("Es la última Ronda.");
-  await N.tarjeta({ titulo: `Ronda ${r}`, sub: `Fase de Movimiento${N.pvp() ? `. Iniciativa: ${bandoIniciativa(r)}` : ""}`, texto: avisos.map(N.esc).join("<br>") });
+  if (fin && r === fin) avisos.push(tr("fox-one.UI.EsLaUltimaRonda"));
+  await N.tarjeta({ titulo: tr("fox-one.UI.RondaR", { r }), sub: tr("fox-one.UI.FaseDeMovimientoP", { p: N.pvp() ? `. Iniciativa: ${bandoIniciativa(r)}` : "" }), texto: avisos.map(N.esc).join("<br>") });
 }
 /** Papel de una ficha en la secuencia PvE */
 export const rolDe = d => !["caza", "activo"].includes(d.actor?.type) ? null : d.actor.type === "caza" && !d.actor.system.anj ? "jugador" : { rojo: "enemigo", azul: "aliado" }[d.actor.system.bando] ?? null;
@@ -91,11 +92,11 @@ export async function entradaRefuerzo(e) {
 }
 
 /* ============ Fichas ============ */
-const nombreDe = (k, c) => k === "caza" ? CAZAS[c.oposicion]?.nombre ?? `Caza ${c.dificultad}` : (CAZAS[k] ?? ACTIVOS[k]).nombre;
+const nombreDe = (k, c) => k === "caza" ? CAZAS[c.oposicion]?.nombre ?? tr("fox-one.UI.CazaDificultad", { dificultad: c.dificultad }) : (CAZAS[k] ?? ACTIVOS[k]).nombre;
 async function actorDe(k) {
   const f = game.actors.find(a => a.getFlag(ID, "clave") === k && a.getFlag(ID, "plantilla")); if (f) return f;
   const pack = game.packs.get(`${ID}.${CAZAS[k] ? "cazas" : "activos"}`), idx = await pack.getIndex({ fields: [`flags.${ID}.clave`] }), i = idx.find(x => foundry.utils.getProperty(x, `flags.${ID}.clave`) === k);
-  const carpeta = game.folders.find(x => x.type === "Actor" && x.getFlag(ID, "anj")) ?? await Folder.create({ name: "Fox One: ANJ", type: "Actor", flags: { [ID]: { anj: true } } });
+  const carpeta = game.folders.find(x => x.type === "Actor" && x.getFlag(ID, "anj")) ?? await Folder.create({ name: tr("fox-one.UI.FoxOneAnj"), type: "Actor", flags: { [ID]: { anj: true } } });
   return game.actors.importFromCompendium(pack, i._id, { folder: carpeta.id, [`flags.${ID}.plantilla`]: true });
 }
 /** Coloca un ANJ. op: x, y (mm), h, bando, alt, rasgos */
@@ -110,7 +111,7 @@ async function refuerzos(e, L, m, c, r) {
   for (const k of L) {
     const azar = k.endsWith("*"), visto = azar ? null : vistos.shift(), clave = k.replace("*", "") === "caza" ? c.oposicion : k.replace("*", ""), aero = m.aeroTanques && azar, p = azar ? await posicionAleatoria(e) : visto ?? await entradaRefuerzo(e), q = centro(e), globo = clave === "globo";
     const F = N.fichas(e).filter(d => d.actor.system.bando === "azul"), o = F.map(d => N.pieza(d)).sort((a, b) => G.dist(a, p) - G.dist(b, p))[0] ?? q;
-    const tk = await colocar(e, clave, { x: p.x, y: p.y, h: G.rumbo(p, o), rasgos: m.rasgos?.[clave], alt: globo || aero ? 3 : undefined, globo: aero, nombre: globo && !m.libre ? "Globo Vírico" : undefined, objetivo: blancoMision(e, m, clave, p), turno: azar ? undefined : { movido: true } });
+    const tk = await colocar(e, clave, { x: p.x, y: p.y, h: G.rumbo(p, o), rasgos: m.rasgos?.[clave], alt: globo || aero ? 3 : undefined, globo: aero, nombre: globo && !m.libre ? tr("fox-one.UI.GloboVirico") : undefined, objetivo: blancoMision(e, m, clave, p), turno: azar ? undefined : { movido: true } });
     const cz = visto && e.tokens.find(t => t.uuid === visto.caza), ra = N.enJuego(cz) ? cz.actor.system : null;
     if (ra?.radar.encendido && !ra.estructura.radar.roto && tk.actor.system.alt > 0 && ra.radar.objetivos.length < ra.maxFijados) await cz.actor.update({ "system.radar.objetivos": [...ra.radar.objetivos, tk.uuid] });
   }
@@ -148,18 +149,18 @@ export async function desplegar(id, { dificultad, oposicion, escuadron } = {}) {
   const pts = m.puntos?.map(([n, x, y]) => ({ n, ...a(x, y) })) ?? [], k = N.pxmm(e);
   for (const [c, x, y] of m.aliados ?? []) {
     const p = a(x, y), dst = c === "ac130" ? { x: M.x + M.lado, y: M.y + M.lado } : pts.map(z => ({ ...z, d: G.dist(p, z) })).sort((i, j) => i.d - j.d)[0];
-    await colocar(e, c, { ...p, h: G.rumbo(p, dst ?? q), bando: "azul", nombre: c === "ac130" ? "Killer Whale" : undefined, objetivo: dst ? { tipo: "desplazarse", blanco: "", puntos: [{ x: dst.x * k, y: dst.y * k }] } : undefined });
+    await colocar(e, c, { ...p, h: G.rumbo(p, dst ?? q), bando: "azul", nombre: c === "ac130" ? tr("fox-one.UI.KillerWhale") : undefined, objetivo: dst ? { tipo: "desplazarse", blanco: "", puntos: [{ x: dst.x * k, y: dst.y * k }] } : undefined });
   }
   for (const [clave, x, y, d] of m.u) {
     if (m.libre && (d[0] === "=" ? d[1] !== dificultad : NIVEL[d] > NIVEL[dificultad])) continue;
     const c = clave === "caza" ? oposicion : clave, p = a(x, y);
-    await colocar(e, c, { ...p, h: G.rumbo(p, q), rasgos: m.rasgos?.[c], objetivo: blancoMision(e, m, c, p), blindaje: CAZAS[c] ? m.blindaje : 0, bando: "rojo", nombre: c === "globo" ? "Globo Vírico" : undefined });
+    await colocar(e, c, { ...p, h: G.rumbo(p, q), rasgos: m.rasgos?.[c], objetivo: blancoMision(e, m, c, p), blindaje: CAZAS[c] ? m.blindaje : 0, bando: "rojo", nombre: c === "globo" ? tr("fox-one.UI.GloboVirico") : undefined });
   }
   for (const z of pts) await e.createEmbeddedDocuments("Drawing", [{ shape: { type: "e", width: 60, height: 60 }, x: z.x * k - 30, y: z.y * k - 30, text: z.n[0], fontSize: 36, textColor: "#ffffff", fillType: 1, fillColor: "#1d3a86", fillAlpha: 0.8, strokeColor: "#ffffff", strokeWidth: 3 }]);
   if (m.nubes || m.turb) await zonasAleatorias(e, m.nubes ?? 0, m.turb ?? 0);
   const esc = escuadron ? game.actors.get(escuadron) : null;
   if (esc) await desplegarEscuadron(e, esc, m.azul.map(([x, y]) => a(x, y)));
-  await N.tarjeta({ titulo: m.nombre, sub: `${AREAS[m.area]}. Dificultad ${dificultad ?? m.dif}`, texto: `<b>Objetivo.</b> ${N.esc(m.objetivo ?? "Destruir el máximo de unidades enemigas antes del final de la Ronda 7.")}<br><b>Reglas.</b> ${N.esc(m.reglas ?? m.datos ?? "Ninguna.")}` });
+  await N.tarjeta({ titulo: m.nombre, sub: tr("fox-one.UI.AreaDificultadDif", { area: AREAS[m.area], dif: dificultad ?? m.dif }), texto: `<b>${tr("fox-one.UI.Objetivo2")}</b> ${N.esc(m.objetivo ?? tr("fox-one.UI.DestruirElMaximoDeUnidadesEnemigas"))}<br><b>${tr("fox-one.UI.Reglas")}</b> ${N.esc(m.reglas ?? m.datos ?? "Ninguna.")}` });
 }
 export async function desplegarEscuadron(e, esc, P) {
   const q = centro(e), V = esc.system.hangar.map(u => fromUuidSync(u)).filter(a => a?.type === "caza" && !a.system.inoperativo && !a.system.enAMC).slice(0, P.length);
@@ -183,7 +184,7 @@ const DESPLIEGUE = { suministros: { azul: [[865, 865], [810, 865], [865, 810], [
 export async function desplegarBots(e, bando, claves) {
   const esc = N.condiciones(e).escenario, m = mesa(e), z = m.lado / 900, P = (DESPLIEGUE[esc] ?? FRANJA)[bando];
   for (const [i, k] of claves.entries()) { const p = { x: m.x + P[i][0] * z, y: m.y + P[i][1] * z }; await colocar(e, k, { ...p, h: esc === "suministros" ? G.rumbo(p, centro(e)) : bando === "azul" ? 0 : 180, bando, bot: true }); }
-  await N.tarjeta({ titulo: `Bots del bando ${bando}`, sub: claves.map(k => CAZAS[k].nombre).join(", ") });
+  await N.tarjeta({ titulo: tr("fox-one.UI.BotsDelBandoBando", { bando }), sub: claves.map(k => CAZAS[k].nombre).join(", ") });
 }
 
 /* ============ Zonas ============ */
@@ -195,8 +196,8 @@ const CONTORNO = {
 };
 export async function crearZona(e, tipo, { x, y, alt = 0, i = 0 }) {
   const base = CONTORNO[tipo] ?? CONTORNO.nubes, P = base[i % base.length], k = N.pxmm(e), M = mesa(e), xs = P.map(p => p[0]), ys = P.map(p => p[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), cx = Math.min(...xs) + w / 2, cy = Math.min(...ys) + h / 2;
-  const X = Math.max(M.x + w / 2, Math.min(M.x + M.lado - w / 2, x)), Y = Math.max(M.y + h / 2, Math.min(M.y + M.lado - h / 2, y)), N_ = { nubes: "Nubes", turbulencias: "Turbulencias", peligroso: "Terreno Peligroso", cobertura: "Cobertura" }[tipo];
-  return e.createEmbeddedDocuments("Region", [{ name: `${N_}${alt ? ` (Alt ${alt})` : ""}`, color: { nubes: "#dfe8ee", turbulencias: "#f26a21", peligroso: "#c22a1e", cobertura: "#5b8f3a" }[tipo], visibility: CONST.REGION_VISIBILITY.ALWAYS, shapes: [{ type: "polygon", hole: false, points: P.flatMap(([a, b]) => [Math.round((a - cx + X) * k), Math.round((b - cy + Y) * k)]) }], flags: { [ID]: { zona: { tipo, alt } } } }]);
+  const X = Math.max(M.x + w / 2, Math.min(M.x + M.lado - w / 2, x)), Y = Math.max(M.y + h / 2, Math.min(M.y + M.lado - h / 2, y)), N_ = { nubes: tr("fox-one.UI.Nubes"), turbulencias: tr("fox-one.UI.Turbulencias"), peligroso: tr("fox-one.UI.TerrenoPeligroso"), cobertura: tr("fox-one.UI.Cobertura") }[tipo];
+  return e.createEmbeddedDocuments("Region", [{ name: `${N_}${alt ? tr("fox-one.UI.AltAlt", { alt }) : ""}`, color: { nubes: "#dfe8ee", turbulencias: "#f26a21", peligroso: "#c22a1e", cobertura: "#5b8f3a" }[tipo], visibility: CONST.REGION_VISIBILITY.ALWAYS, shapes: [{ type: "polygon", hole: false, points: P.flatMap(([a, b]) => [Math.round((a - cx + X) * k), Math.round((b - cy + Y) * k)]) }], flags: { [ID]: { zona: { tipo, alt } } } }]);
 }
 export async function zonasAleatorias(e, nubes, turb) {
   const alt = async () => R.alturaZona((await N.dados("1d6")).total);
@@ -211,7 +212,7 @@ export async function batallaLibre(dificultad, op = "") {
   const e = await escenaMision(id);
   await e.setFlag(ID, "condiciones", { mision: id, dificultad, oposicion: opo, noche: nh > 3 ? 2 : 0, viento: ent.viento ?? 0, radar: ent.radar ?? 0, av: ent.av ?? 0 });
   await zonasAleatorias(e, z.n, z.u);
-  await N.tarjeta({ titulo: `Batalla Libre: ${m.nombre}`, sub: `Dificultad ${dificultad}. ${AREAS[m.area]}`, rolls, filas: [...(n0 ? [{ t: "Operación (1d20)", v: n0, crudo: true }] : []), { t: `Nubes y Turbulencias (${nz})`, v: z.t, crudo: true }, { t: `Hora (${nh})`, v: nh > 3 ? "Nocturna" : "Diurna", crudo: true }, { t: `Oposición Aérea (${no})`, v: CAZAS[opo].nombre, crudo: true }, { t: `Entorno (${ne})`, v: ent.t, crudo: true }, { t: "Recompensa base", v: `${R.RECOMPENSA_LIBRE[dificultad].toLocaleString("es")} Créditos`, crudo: true }] });
+  await N.tarjeta({ titulo: tr("fox-one.UI.BatallaLibreNombre", { nombre: m.nombre }), sub: tr("fox-one.UI.DificultadDificultadArea", { dificultad, area: AREAS[m.area] }), rolls, filas: [...(n0 ? [{ t: tr("fox-one.UI.Operacion1d20"), v: n0, crudo: true }] : []), { t: tr("fox-one.UI.NubesYTurbulenciasNz", { nz }), v: z.t, crudo: true }, { t: tr("fox-one.UI.HoraNh", { nh }), v: nh > 3 ? "Nocturna" : "Diurna", crudo: true }, { t: tr("fox-one.UI.OposicionAereaNo", { no }), v: CAZAS[opo].nombre, crudo: true }, { t: tr("fox-one.UI.EntornoNe", { ne }), v: ent.t, crudo: true }, { t: tr("fox-one.UI.RecompensaBase"), v: `${R.RECOMPENSA_LIBRE[dificultad].toLocaleString("es")} Créditos`, crudo: true }] });
   return { id, dificultad, oposicion: opo };
 }
 /** Recompensa de la Misión: base + enemigos destruidos + aliados supervivientes (p. 54 y 59) */

@@ -1,3 +1,4 @@
+import "./i18n-simulado.mjs";
 import test from "node:test"; import assert from "node:assert/strict";
 import * as R from "../module/reglas.mjs"; import * as G from "../module/geometria.mjs"; import { CAZAS, ARMAS, ACTIVOS, MISIONES, OPOSICION } from "../module/contenido.mjs";
 const at = (...L) => L.map(([k, valor, pasivo = 0, extra = 0]) => ({ k, valor, pasivo, extra }));
