@@ -26,6 +26,8 @@ https://github.com/elfonochasis/foundryvtt_foxone/releases/latest/download/syste
 
 Cada commit en `main` publica una release.
 
+La [wiki](https://github.com/elfonochasis/foundryvtt_foxone/wiki) explica cómo se usa el sistema en Foundry: la hoja, las tiradas, las herramientas del director y los ajustes.
+
 ## Empezar una partida
 
 1. Importa un Área de Operaciones del compendio y arrastra cazas de «Alas de Acero», o abre el **Panel de Misión** (Mayús+M) y genera una Batalla Libre o despliega una Misión Oficial.
@@ -77,6 +79,10 @@ El contenido sale del Reglamento y del Manual PvP. Donde el texto deja dudas se 
 - Las posiciones de despliegue se leyeron sobre los mapas impresos: son aproximadas.
 - El manual imprime el mapa girado respecto al tapete oficial en Burning Sky, Earthquake, Pathfinder y Known Rivals (90°) y en Broadsword (180°). La escena usa el tapete sin girar: el despliegue y los bordes de refuerzo se giran para caer sobre el mismo terreno.
 - Los tapetes de Sariff Desert, Sea of Andromeda y Prickpoint Facility son los oficiales, reducidos a 2000 px. Painak Plateau y Santa Rosa DC salen de los mapas impresos en el manual: cada uno aparece en dos Misiones con marcas distintas, y las marcas de uno se han tapado con el terreno del otro. Tienen menos detalle.
+
+## Traducir
+
+Todo el texto del sistema está en `lang/es.json`. Para traducirlo, copia ese archivo como `lang/xx.json` (con el código del idioma), traduce los textos sin tocar las claves ni lo que va entre llaves, como `{nombre}`, y añádelo a `languages` en `system.json`. Los pasos y detalles están en la [wiki](https://github.com/elfonochasis/foundryvtt_foxone/wiki/Traducir). Las traducciones son bienvenidas como *pull request*.
 
 ## Soporte y otros sistemas
 

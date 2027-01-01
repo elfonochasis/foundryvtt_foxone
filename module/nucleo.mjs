@@ -1,5 +1,6 @@
 /* Servicios comunes: permisos, diálogos, tarjetas de chat, adaptación token <-> milímetros y zonas de la escena */
 import * as G from "./geometria.mjs";
+import { t as tr } from "./i18n.mjs";
 export const ID = "fox-one";
 export const esc = s => foundry.utils.escapeHTML ? foundry.utils.escapeHTML(String(s ?? "")) : Handlebars.escapeExpression(String(s ?? ""));
 export const ajuste = k => game.settings.get(ID, k);
@@ -12,16 +13,16 @@ const PERMITIDO = /^(system\.|x$|y$|rotation$|alpha$|elevation$|hidden$|flags\.f
 const OPS = {
   actualizar: async ({ uuid, datos, op }) => {
     const d = await fromUuid(uuid);
-    if (!d || !["Actor", "Token", "Item"].includes(d.documentName) || !Object.keys(foundry.utils.flattenObject(datos)).every(k => PERMITIDO.test(k))) throw new Error("Operación no permitida");
+    if (!d || ![tr("fox-one.UI.Actor"), tr("fox-one.UI.Token"), tr("fox-one.UI.Item")].includes(d.documentName) || !Object.keys(foundry.utils.flattenObject(datos)).every(k => PERMITIDO.test(k))) throw new Error(tr("fox-one.UI.OperacionNoPermitida"));
     await d.update(datos, op ?? {}); return true;
   },
-  misil: async ({ escena, datos }) => { if (!datos?.flags?.[ID]?.misil) throw new Error("Operación no permitida"); const [t] = await game.scenes.get(escena).createEmbeddedDocuments("Token", [datos]); return t.uuid; },
+  misil: async ({ escena, datos }) => { if (!datos?.flags?.[ID]?.misil) throw new Error(tr("fox-one.UI.OperacionNoPermitida")); const [t] = await game.scenes.get(escena).createEmbeddedDocuments("Token", [datos]); return t.uuid; },
   localizar: async ({ escena, dato: { caza, x, y, nombre } }) => { const e = game.scenes.get(escena); await e.setFlag(ID, "localizados", [...e.getFlag(ID, "localizados") ?? [], { caza, x, y, nombre }]); return true; },
   retirar: async ({ uuid }) => { const d = await fromUuid(uuid); if (d?.getFlag?.(ID, "misil")) await d.delete(); return true; }
 };
 export async function gm(op, args) {
   if (game.user.isGM) return OPS[op](args);
-  if (!game.users.activeGM) { aviso("Hace falta un Director de Juego conectado para resolver esta acción."); throw new Error("fox-one: no hay GM activo"); }
+  if (!game.users.activeGM) { aviso(tr("fox-one.UI.HaceFaltaUnDirectorDeJuego")); throw new Error(tr("fox-one.UI.FoxOneNoHayGmActivo")); }
   return game.users.activeGM.query(`${ID}.op`, { op, args }, { timeout: 30000 });
 }
 export async function escribir(doc, datos, op) { return doc.isOwner ? doc.update(datos, op ?? {}) : gm("actualizar", { uuid: doc.uuid, datos, op }); }
@@ -40,19 +41,19 @@ export async function pedir(actor, { bot = null, ...datos }) {
   if (esBot(actor)) return bot;
   const u = responsable(actor);
   if (u.id === game.user.id) return preguntar(datos);
-  const espera = ui.notifications.info(`Esperando la decisión de ${u.name}…`, { permanent: true });
-  try { return await u.query(`${ID}.preguntar`, datos, { timeout: 90000 }); } catch { ui.notifications.info(`${u.name} no ha respondido; se continúa sin su decisión.`); return null; } finally { ui.notifications.remove(espera); }
+  const espera = ui.notifications.info(tr("fox-one.UI.EsperandoLaDecisionDeName", { name: u.name }), { permanent: true });
+  try { return await u.query(`${ID}.preguntar`, datos, { timeout: 90000 }); } catch { ui.notifications.info(tr("fox-one.UI.NameNoHaRespondidoSeContinua", { name: u.name })); return null; } finally { ui.notifications.remove(espera); }
 }
 export function registrarConsultas() {
-  CONFIG.queries[`${ID}.op`] = ({ op, args }) => { if (!game.user.isGM || !OPS[op]) throw new Error("Operación no permitida"); return OPS[op](args); };
+  CONFIG.queries[`${ID}.op`] = ({ op, args }) => { if (!game.user.isGM || !OPS[op]) throw new Error(tr("fox-one.UI.OperacionNoPermitida")); return OPS[op](args); };
   CONFIG.queries[`${ID}.preguntar`] = preguntar;
 }
-export const confirmar = (actor, titulo, html, si = "Sí", no = "No") => pedir(actor, { titulo, html, bot: { id: "si" }, opciones: [{ id: "si", nombre: si, icono: "fa-solid fa-check" }, { id: "no", nombre: no, icono: "fa-solid fa-xmark" }] }).then(r => r?.id === "si");
+export const confirmar = (actor, titulo, html, si = tr("fox-one.UI.Si"), no = "No") => pedir(actor, { titulo, html, bot: { id: "si" }, opciones: [{ id: "si", nombre: si, icono: "fa-solid fa-check" }, { id: "no", nombre: no, icono: "fa-solid fa-xmark" }] }).then(r => r?.id === "si");
 
 /* --- Chat --- */
 export async function tarjeta({ actor, titulo, sub = "", filas = [], dado, resultado, tono = "neutro", texto = "", rolls = [], fx }) {
   const f = filas.map(p => `<li><span>${esc(p.t)}</span><b>${p.v > 0 && !p.crudo ? "+" : ""}${esc(p.v)}</b></li>`).join("");
-  const content = `<article class="fox-tarjeta tono-${tono}"><header>${actor?.img ? `<img src="${esc(actor.img)}" alt="">` : ""}<div><h3>${esc(titulo)}</h3><p>${esc(sub)}</p></div>${dado !== undefined ? `<strong class="dado" aria-label="Resultado del dado">${esc(dado)}</strong>` : ""}</header>${f ? `<ul>${f}</ul>` : ""}${resultado ? `<p class="veredicto">${esc(resultado)}</p>` : ""}${texto ? `<p class="detalle">${texto}</p>` : ""}</article>`;
+  const content = `<article class="fox-tarjeta tono-${tono}"><header>${actor?.img ? `<img src="${esc(actor.img)}" alt="">` : ""}<div><h3>${esc(titulo)}</h3><p>${esc(sub)}</p></div>${dado !== undefined ? `<strong class="dado" aria-label="${tr("fox-one.UI.ResultadoDelDado")}">${esc(dado)}</strong>` : ""}</header>${f ? `<ul>${f}</ul>` : ""}${resultado ? `<p class="veredicto">${esc(resultado)}</p>` : ""}${texto ? `<p class="detalle">${texto}</p>` : ""}</article>`;
   return ChatMessage.implementation.create({ content, rolls, speaker: ChatMessage.implementation.getSpeaker({ actor }), ...(fx ? { flags: { [ID]: { fx } } } : {}), sound: rolls.length ? CONFIG.sounds.dice : undefined });
 }
 export const dados = async formula => { const r = await new Roll(formula).evaluate(); return { roll: r, total: r.total, caras: r.dice.flatMap(d => d.results.map(x => x.result)) }; };

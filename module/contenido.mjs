@@ -1,3 +1,4 @@
+import { registraDatos, D } from "./i18n.mjs";
 /* Contenido del juego, transcrito del Reglamento (cap. 2, 3, 4 y 5) y del Manual PvP Alpha 1.2. Única fuente de los compendios. */
 
 /* Tablas 43, 44 y 45. p = Peso por unidad. tipo: aa (Aire/Aire), at (Aire/Tierra), canon, pod */
@@ -40,35 +41,35 @@ export const MULTIROL_AVANZADO = ["stinger", "javelin2", "blazer2", "pegasus2", 
    cap: S=sensores V=empuje vectorial X=auxiliares C=supercrucero F=furtivo M=multirol. armas: [clave, unidades, {perfil impreso si difiere}] */
 const c = (nombre, clase, rol, precio, vc, at, r, carga, cap, armas, img, extra = {}) => ({ nombre, clase, rol, precio, vc, at, r, carga, cap, armas, img, ...extra });
 export const CAZAS = {
-  a10:  c("A-10 Thunderbolt", "C", "Apoyo cercano", 25500, 295, [[9,1,2],[9,1,2],[13,3,5],[8,1,1],[9,1,2]], [3,3,4,4], 14, "SX", [["striker",2],["pegasus",2],["fury",2],["fury",2],["kraken",2],["fang",1,{peso:2}]], "a10-thunderbolt", { vnMax: 2 }),
-  av8b: c("AV-8B Harrier II", "C", "Caza polivalente", 22500, 264, [[11,1,3],[13,2,4],[12,2,3],[14,2,5],[9,0,2]], [2,3,3,3], 9, "VXM", [["striker",2],["striker",2],["kraken",2],["pegasus",2],["valkyrie",1]], "av8b-harrier-ii"),
-  f4:   c("F-4 Phantom", "C", "Caza polivalente", 23000, 244, [[17,3,9],[10,0,3],[13,1,5],[13,2,5],[11,1,3]], [2,4,3,3], 12, "XM", [["blazer",2],["blazer",2],["striker",2],["striker",2],["valkyrie",1]], "f4-phantom"),
-  f5:   c("F-5 Tiger II", "C", "Caza ligero", 16000, 0, [[13,1,5],[16,2,7],[12,2,4],[13,2,4],[11,0,4]], [1,3,3,3], 8, "M", [["striker",2],["striker",2],["valkyrieDual",1]], "f5-tiger-ii"),
-  mig21:c("MiG-21 Fishbed", "C", "Interceptor", 14500, 0, [[17,3,7],[14,2,3],[11,0,4],[15,2,7],[9,0,2]], [1,3,3,2], 6, "M", [["striker",2],["striker",2],["valkyrie",1]], "mig21-fishbed"),
-  mig23:c("MiG-23 Flogger", "C", "Interceptor", 17000, 0, [[16,3,7],[13,1,6],[12,1,4],[14,1,6],[14,1,3]], [1,4,3,3], 8, "M", [["javelin",2],["striker",2],["striker",1],["valkyrie",1]], "mig23-flogger"),
-  mig29:c("MiG-29 Fulcrum", "C+", "Interceptor", 25500, 250, [[16,2,7],[16,2,8],[13,1,3],[16,2,9],[12,1,3]], [1,4,3,3], 9, "XM", [["javelin",2],["striker",2],["striker",2],["valkyrie",1]], "mig29-fulcrum"),
-  su24: c("Su-24 Fencer", "C", "Caza bombardero", 23000, 0, [[14,2,6],[11,1,3],[12,3,4],[9,0,2],[10,0,3]], [2,4,4,4], 14, "X", [["striker",2],["pegasus",2],["ocelot",2],["ocelot",2],["valkyrie",1]], "su24-fencer"),
-  tornado:c("Tornado", "C", "Caza polivalente", 20000, 0, [[16,3,7],[13,1,8],[12,1,3],[12,1,9],[13,1,3]], [1,3,4,4], 9, "XM", [["javelin",2],["striker",2],["pegasus",2],["valkyrie",1]], "tornado"),
-  f18:  c("F/A-18 Hornet", "B", "Caza polivalente", 43000, 315, [[16,3,8],[16,2,8],[15,2,7],[14,1,6],[15,1,7]], [2,4,4,3], 9, "SXM", [["blazer",2],["striker",2],["pegasus",2],["valkyrie",1]], "fa18-hornet"),
-  f18c: c("F/A-18C Hornet", "B+", "Caza polivalente", 46000, 344, [[16,3,8],[16,2,8],[16,2,8],[14,1,6],[16,2,8]], [2,4,4,4], 11, "SXM", [["striker",2,{g:"A",a:"M",d:3,peso:3}],["pegasus",2],["ocelot",2],["valkyrie",1]], "fa18c-hornet"),
-  f14:  c("F-14 Tomcat", "B", "Superioridad aérea", 38000, 295, [[16,2,7],[14,1,8],[16,2,8],[14,1,5],[17,3,9]], [1,5,4,4], 10, "XM", [["dragon",2],["blazer",2],["striker",2],["valkyrie",1]], "f14-tomcat"),
-  f16:  c("F-16 Fighting Falcon", "B", "Caza polivalente", 41000, 0, [[16,1,8],[17,2,8],[14,3,5],[16,1,8],[16,2,9]], [1,3,4,4], 10, "SCM", [["javelin",2],["blazer",2],["striker",2],["valkyrie",1]], "f16-fighting-falcon"),
-  gripen:c("Gripen", "B+", "Caza polivalente", 51500, 0, [[16,1,8],[17,2,9],[16,2,8],[15,1,9],[17,3,7]], [2,4,4,3], 10, "SXM", [["javelin",2],["striker",2,{peso:1}],["striker",1],["pegasus",2],["valkyrie",1]], "gripen"),
-  j10:  c("J-10 Vigorous Dragon", "B", "Superioridad aérea", 41500, 0, [[16,2,8],[18,3,8],[14,2,8],[16,1,8],[16,1,8]], [2,3,4,3], 10, "SVM", [["javelin",2],["javelin",2],["striker",2],["valkyrie",1]], "j10-vigorous-dragon"),
-  mig31:c("MiG-31 Foxhound", "B", "Interceptor", 42500, 0, [[19,3,9],[13,1,8],[17,2,7],[17,1,9],[16,2,8]], [2,5,4,4], 11, "SC", [["dragon",2],["dragon",1],["javelin",2],["javelin",1],["valkyrie",1]], "mig31-foxhound"),
-  mirage:c("Mirage 2000", "B", "Caza polivalente", 34000, 0, [[18,3,8],[16,2,7],[15,2,7],[16,1,7],[15,1,6]], [1,3,3,3], 8, "SM", [["javelin",2],["striker",1],["striker",2],["valkyrie",1]], "mirage-2000"),
-  su27: c("Su-27 Flanker", "B", "Superioridad aérea", 39500, 335, [[17,2,9],[17,2,9],[15,2,6],[16,1,8],[15,2,6]], [2,5,4,4], 12, "SM", [["javelin",2],["blazer",2],["striker",2,{peso:1}],["striker",1],["valkyrie",1]], "su27-flanker"),
-  su34: c("Su-34 Fullback", "B", "Caza bombardero", 40000, 0, [[16,2,8],[14,2,5],[16,2,9],[10,1,4],[16,2,6]], [3,5,4,4], 14, "X", [["blazer",2],["pegasus",2],["ocelot",2],["fury",2],["valkyrie",1]], "su34-fullback"),
-  typhoon:c("Eurofighter Typhoon", "A+", "Superioridad aérea", 113000, 383, [[17,3,8],[19,2,10],[18,2,10],[17,2,8],[19,3,8]], [2,4,4,4], 10, "SCM", [["blazer2",2],["javelin",2],["striker",2],["valkyrie",1]], "eurofighter-typhoon"),
-  f15:  c("F-15 Eagle", "A", "Superioridad aérea", 88000, 369, [[17,2,9],[16,2,8],[17,2,10],[17,2,10],[18,3,10]], [2,5,4,4], 12, "SXM", [["dragon",2],["javelin",2],["striker",2],["striker",2],["valkyrie",1]], "f15-eagle"),
-  f117: c("F-117 Nighthawk", "A", "Caza bombardero", 78500, 0, [[11,1,4],[13,2,5],[17,3,9],[11,2,4],[0,0,8]], [1,4,4,4], 9, "SF", [["ocelot",2],["pegasus",2],["fury",2]], "f117-nighthawk"),
-  mig35:c("MiG-35 Fulcrum-F", "A", "Caza polivalente", 98000, 395, [[17,2,10],[17,2,10],[16,3,8],[17,2,8],[17,2,8]], [2,5,4,4], 10, "SXCM", [["javelin2",2],["blazer",2],["striker",2],["valkyrie",1]], "mig35-fulcrum-f"),
-  rafale:c("Rafale", "A", "Superioridad aérea", 85000, 0, [[18,2,10],[17,2,8],[18,3,10],[16,2,10],[17,2,9]], [2,4,3,3], 10, "SCM", [["javelin",2,{a:"L"}],["striker",2],["striker",2],["ewsd",1],["valkyrie",1]], "rafale"),
-  su35: c("Su-35 Flanker-E", "A+", "Superioridad aérea", 111500, 454, [[18,3,10],[19,3,12],[17,2,8],[17,2,10],[16,2,8]], [1,4,5,5], 12, "SVXCM", [["blazer2",2],["dragon",2],["striker",2],["striker",2],["valkyrie",1]], "su35-flanker-e"),
-  f22:  c("F-22 Raptor", "S+", "Superioridad aérea", 220500, 545, [[18,3,12],[18,3,10],[19,3,12],[18,3,10],[19,3,10]], [1,4,4,3], 10, "SVCFM", [["javelin2",2],["javelin2",2],["stinger",2],["valkyrie",1]], "f22-raptor"),
-  f35:  c("F-35 Lightning II", "S", "Caza polivalente", 173000, 0, [[16,3,9],[15,2,10],[18,3,12],[15,2,9],[18,3,11]], [1,3,4,4], 10, "SFM", [["stinger",2],["javelin",2],["pegasus",2],["ewsd",1],["valkyrie",1]], "f35-lightning-ii"),
-  j20:  c("J-20 Mighty Dragon", "S", "Caza polivalente", 204000, 0, [[18,3,10],[16,3,10],[18,2,8],[16,3,8],[18,3,12]], [2,4,4,3], 10, "SVCFM", [["blazer2",2,{g:"A"}],["dragon",2],["stinger",2],["stinger",2]], "j20-mighty-dragon"),
-  su57: c("Su-57 Felon", "S+", "Superioridad aérea", 221500, 551, [[18,3,11],[19,4,11],[18,3,10],[18,2,10],[17,3,9]], [1,4,4,3], 12, "SVCFM", [["javelin2",2],["javelin",2],["stinger",2],["stinger",2],["valkyrie",1]], "su57-felon")
+  a10:  c("A-10 Thunderbolt", "C", D("fox-one.Datos._.ApoyoCercano", "Apoyo cercano"), 25500, 295, [[9,1,2],[9,1,2],[13,3,5],[8,1,1],[9,1,2]], [3,3,4,4], 14, "SX", [["striker",2],["pegasus",2],["fury",2],["fury",2],["kraken",2],["fang",1,{peso:2}]], "a10-thunderbolt", { vnMax: 2 }),
+  av8b: c("AV-8B Harrier II", "C", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 22500, 264, [[11,1,3],[13,2,4],[12,2,3],[14,2,5],[9,0,2]], [2,3,3,3], 9, "VXM", [["striker",2],["striker",2],["kraken",2],["pegasus",2],["valkyrie",1]], "av8b-harrier-ii"),
+  f4:   c("F-4 Phantom", "C", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 23000, 244, [[17,3,9],[10,0,3],[13,1,5],[13,2,5],[11,1,3]], [2,4,3,3], 12, "XM", [["blazer",2],["blazer",2],["striker",2],["striker",2],["valkyrie",1]], "f4-phantom"),
+  f5:   c("F-5 Tiger II", "C", D("fox-one.Datos._.CazaLigero", "Caza ligero"), 16000, 0, [[13,1,5],[16,2,7],[12,2,4],[13,2,4],[11,0,4]], [1,3,3,3], 8, "M", [["striker",2],["striker",2],["valkyrieDual",1]], "f5-tiger-ii"),
+  mig21:c(D("fox-one.Datos._.Mig21Fishbed", "MiG-21 Fishbed"), "C", "Interceptor", 14500, 0, [[17,3,7],[14,2,3],[11,0,4],[15,2,7],[9,0,2]], [1,3,3,2], 6, "M", [["striker",2],["striker",2],["valkyrie",1]], "mig21-fishbed"),
+  mig23:c(D("fox-one.Datos._.Mig23Flogger", "MiG-23 Flogger"), "C", "Interceptor", 17000, 0, [[16,3,7],[13,1,6],[12,1,4],[14,1,6],[14,1,3]], [1,4,3,3], 8, "M", [["javelin",2],["striker",2],["striker",1],["valkyrie",1]], "mig23-flogger"),
+  mig29:c(D("fox-one.Datos._.Mig29Fulcrum", "MiG-29 Fulcrum"), "C+", "Interceptor", 25500, 250, [[16,2,7],[16,2,8],[13,1,3],[16,2,9],[12,1,3]], [1,4,3,3], 9, "XM", [["javelin",2],["striker",2],["striker",2],["valkyrie",1]], "mig29-fulcrum"),
+  su24: c(D("fox-one.Datos._.Su24Fencer", "Su-24 Fencer"), "C", D("fox-one.Datos._.CazaBombardero", "Caza bombardero"), 23000, 0, [[14,2,6],[11,1,3],[12,3,4],[9,0,2],[10,0,3]], [2,4,4,4], 14, "X", [["striker",2],["pegasus",2],["ocelot",2],["ocelot",2],["valkyrie",1]], "su24-fencer"),
+  tornado:c("Tornado", "C", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 20000, 0, [[16,3,7],[13,1,8],[12,1,3],[12,1,9],[13,1,3]], [1,3,4,4], 9, "XM", [["javelin",2],["striker",2],["pegasus",2],["valkyrie",1]], "tornado"),
+  f18:  c("F/A-18 Hornet", "B", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 43000, 315, [[16,3,8],[16,2,8],[15,2,7],[14,1,6],[15,1,7]], [2,4,4,3], 9, "SXM", [["blazer",2],["striker",2],["pegasus",2],["valkyrie",1]], "fa18-hornet"),
+  f18c: c("F/A-18C Hornet", "B+", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 46000, 344, [[16,3,8],[16,2,8],[16,2,8],[14,1,6],[16,2,8]], [2,4,4,4], 11, "SXM", [["striker",2,{g:"A",a:"M",d:3,peso:3}],["pegasus",2],["ocelot",2],["valkyrie",1]], "fa18c-hornet"),
+  f14:  c("F-14 Tomcat", "B", D("fox-one.Datos._.SuperioridadAerea", "Superioridad aérea"), 38000, 295, [[16,2,7],[14,1,8],[16,2,8],[14,1,5],[17,3,9]], [1,5,4,4], 10, "XM", [["dragon",2],["blazer",2],["striker",2],["valkyrie",1]], "f14-tomcat"),
+  f16:  c("F-16 Fighting Falcon", "B", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 41000, 0, [[16,1,8],[17,2,8],[14,3,5],[16,1,8],[16,2,9]], [1,3,4,4], 10, "SCM", [["javelin",2],["blazer",2],["striker",2],["valkyrie",1]], "f16-fighting-falcon"),
+  gripen:c("Gripen", "B+", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 51500, 0, [[16,1,8],[17,2,9],[16,2,8],[15,1,9],[17,3,7]], [2,4,4,3], 10, "SXM", [["javelin",2],["striker",2,{peso:1}],["striker",1],["pegasus",2],["valkyrie",1]], "gripen"),
+  j10:  c("J-10 Vigorous Dragon", "B", D("fox-one.Datos._.SuperioridadAerea", "Superioridad aérea"), 41500, 0, [[16,2,8],[18,3,8],[14,2,8],[16,1,8],[16,1,8]], [2,3,4,3], 10, "SVM", [["javelin",2],["javelin",2],["striker",2],["valkyrie",1]], "j10-vigorous-dragon"),
+  mig31:c(D("fox-one.Datos._.Mig31Foxhound", "MiG-31 Foxhound"), "B", "Interceptor", 42500, 0, [[19,3,9],[13,1,8],[17,2,7],[17,1,9],[16,2,8]], [2,5,4,4], 11, "SC", [["dragon",2],["dragon",1],["javelin",2],["javelin",1],["valkyrie",1]], "mig31-foxhound"),
+  mirage:c(D("fox-one.Datos._.Mirage2000", "Mirage 2000"), "B", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 34000, 0, [[18,3,8],[16,2,7],[15,2,7],[16,1,7],[15,1,6]], [1,3,3,3], 8, "SM", [["javelin",2],["striker",1],["striker",2],["valkyrie",1]], "mirage-2000"),
+  su27: c(D("fox-one.Datos._.Su27Flanker", "Su-27 Flanker"), "B", D("fox-one.Datos._.SuperioridadAerea", "Superioridad aérea"), 39500, 335, [[17,2,9],[17,2,9],[15,2,6],[16,1,8],[15,2,6]], [2,5,4,4], 12, "SM", [["javelin",2],["blazer",2],["striker",2,{peso:1}],["striker",1],["valkyrie",1]], "su27-flanker"),
+  su34: c(D("fox-one.Datos._.Su34Fullback", "Su-34 Fullback"), "B", D("fox-one.Datos._.CazaBombardero", "Caza bombardero"), 40000, 0, [[16,2,8],[14,2,5],[16,2,9],[10,1,4],[16,2,6]], [3,5,4,4], 14, "X", [["blazer",2],["pegasus",2],["ocelot",2],["fury",2],["valkyrie",1]], "su34-fullback"),
+  typhoon:c(D("fox-one.Datos._.EurofighterTyphoon", "Eurofighter Typhoon"), "A+", D("fox-one.Datos._.SuperioridadAerea", "Superioridad aérea"), 113000, 383, [[17,3,8],[19,2,10],[18,2,10],[17,2,8],[19,3,8]], [2,4,4,4], 10, "SCM", [["blazer2",2],["javelin",2],["striker",2],["valkyrie",1]], "eurofighter-typhoon"),
+  f15:  c("F-15 Eagle", "A", D("fox-one.Datos._.SuperioridadAerea", "Superioridad aérea"), 88000, 369, [[17,2,9],[16,2,8],[17,2,10],[17,2,10],[18,3,10]], [2,5,4,4], 12, "SXM", [["dragon",2],["javelin",2],["striker",2],["striker",2],["valkyrie",1]], "f15-eagle"),
+  f117: c("F-117 Nighthawk", "A", D("fox-one.Datos._.CazaBombardero", "Caza bombardero"), 78500, 0, [[11,1,4],[13,2,5],[17,3,9],[11,2,4],[0,0,8]], [1,4,4,4], 9, "SF", [["ocelot",2],["pegasus",2],["fury",2]], "f117-nighthawk"),
+  mig35:c(D("fox-one.Datos._.Mig35FulcrumF", "MiG-35 Fulcrum-F"), "A", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 98000, 395, [[17,2,10],[17,2,10],[16,3,8],[17,2,8],[17,2,8]], [2,5,4,4], 10, "SXCM", [["javelin2",2],["blazer",2],["striker",2],["valkyrie",1]], "mig35-fulcrum-f"),
+  rafale:c("Rafale", "A", D("fox-one.Datos._.SuperioridadAerea", "Superioridad aérea"), 85000, 0, [[18,2,10],[17,2,8],[18,3,10],[16,2,10],[17,2,9]], [2,4,3,3], 10, "SCM", [["javelin",2,{a:"L"}],["striker",2],["striker",2],["ewsd",1],["valkyrie",1]], "rafale"),
+  su35: c(D("fox-one.Datos._.Su35FlankerE", "Su-35 Flanker-E"), "A+", D("fox-one.Datos._.SuperioridadAerea", "Superioridad aérea"), 111500, 454, [[18,3,10],[19,3,12],[17,2,8],[17,2,10],[16,2,8]], [1,4,5,5], 12, "SVXCM", [["blazer2",2],["dragon",2],["striker",2],["striker",2],["valkyrie",1]], "su35-flanker-e"),
+  f22:  c("F-22 Raptor", "S+", D("fox-one.Datos._.SuperioridadAerea", "Superioridad aérea"), 220500, 545, [[18,3,12],[18,3,10],[19,3,12],[18,3,10],[19,3,10]], [1,4,4,3], 10, "SVCFM", [["javelin2",2],["javelin2",2],["stinger",2],["valkyrie",1]], "f22-raptor"),
+  f35:  c("F-35 Lightning II", "S", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 173000, 0, [[16,3,9],[15,2,10],[18,3,12],[15,2,9],[18,3,11]], [1,3,4,4], 10, "SFM", [["stinger",2],["javelin",2],["pegasus",2],["ewsd",1],["valkyrie",1]], "f35-lightning-ii"),
+  j20:  c("J-20 Mighty Dragon", "S", D("fox-one.Datos._.CazaPolivalente", "Caza polivalente"), 204000, 0, [[18,3,10],[16,3,10],[18,2,8],[16,3,8],[18,3,12]], [2,4,4,3], 10, "SVCFM", [["blazer2",2,{g:"A"}],["dragon",2],["stinger",2],["stinger",2]], "j20-mighty-dragon"),
+  su57: c(D("fox-one.Datos._.Su57Felon", "Su-57 Felon"), "S+", D("fox-one.Datos._.SuperioridadAerea", "Superioridad aérea"), 221500, 551, [[18,3,11],[19,4,11],[18,3,10],[18,2,10],[17,3,9]], [1,4,4,3], 12, "SVCFM", [["javelin2",2],["javelin",2],["stinger",2],["stinger",2],["valkyrie",1]], "su57-felon")
 };
 
 /* Tablas 12 a 32. movil: [VN, fracciones]; co: [valor, pasivo]; cat: tierra | navio | estructura | helicoptero | dron | pesado | globo */
@@ -78,24 +79,24 @@ export const ACTIVOS = {
   aaa2:  n("AAA Mk II", "tierra", 0, null, true, [13,2], 2, 0, 0, ["canon30"], 3000, "aaa"),
   sam:   n("SAM", "tierra", 0, null, true, [12,1], 1, 0, 0, ["sam"], 3000, "sam"),
   sam2:  n("SAM Mk II", "tierra", 0, null, true, [15,2], 2, 0, 0, ["sam2"], 5000, "sam"),
-  blindado:n("Vehículo Blindado", "tierra", 0, [1,1], true, [10,0], 1, 0, 0, ["canon127"], 2500, "vehiculo"),
-  tanqueL:n("Tanque Ligero", "tierra", 0, [1,1], true, [10,0], 2, 0, 0, ["canon30"], 3000, "tanque"),
-  tanqueP:n("Tanque Pesado", "tierra", 0, [1,1], true, [12,1], 3, 0, 0, ["canon127","sam"], 5000, "tanque"),
+  blindado:n(D("fox-one.Datos._.VehiculoBlindado", "Vehículo Blindado"), "tierra", 0, [1,1], true, [10,0], 1, 0, 0, ["canon127"], 2500, "vehiculo"),
+  tanqueL:n(D("fox-one.Datos._.TanqueLigero", "Tanque Ligero"), "tierra", 0, [1,1], true, [10,0], 2, 0, 0, ["canon30"], 3000, "tanque"),
+  tanqueP:n(D("fox-one.Datos._.TanquePesado", "Tanque Pesado"), "tierra", 0, [1,1], true, [12,1], 3, 0, 0, ["canon127","sam"], 5000, "tanque"),
   ah64:  n("AH-64 Apache", "helicoptero", 2, [1,3], true, [14,1], 2, 1, 1, ["striker","pegasus"], 7000, "helicoptero"),
-  mi35:  n("Mi-35 Hind", "helicoptero", 2, [1,3], true, [17,1], 2, 1, 1, ["striker","ocelot"], 9000, "helicoptero"),
+  mi35:  n(D("fox-one.Datos._.Mi35Hind", "Mi-35 Hind"), "helicoptero", 2, [1,3], true, [17,1], 2, 1, 1, ["striker","ocelot"], 9000, "helicoptero"),
   ch47:  n("CH-47 Chinook", "helicoptero", 2, [1,3], false, [0,0], 3, 2, 2, [], 4000, "transporte"),
   uav:   n("UAV", "dron", 2, [2,3], true, [16,1], 1, 1, 1, ["striker","pegasus"], 9000, "uav"),
-  ac130: n("AC-130 Hércules", "pesado", 3, [2,3], true, [13,1], 4, 2, 2, ["canon30"], 7000, "hercules", { base: 1.25 }),
+  ac130: n(D("fox-one.Datos._.Ac130Hercules", "AC-130 Hércules"), "pesado", 3, [2,3], true, [13,1], 4, 2, 2, ["canon30"], 7000, "hercules", { base: 1.25 }),
   b52:   n("B-52 Stratofortress", "pesado", 3, [2,3], true, [17,8], 5, 2, 2, ["meteo"], 10000, "bombardero", { base: 1.25 }),
   b2:    n("B-2 Spirit", "pesado", 3, [3,3], true, [19,5], 4, 2, 2, ["panther","meteo"], 12000, "b2", { base: 1.25 }),
-  lancha:n("Lancha de Ataque", "navio", 0, [1,1], true, [12,0], 1, 0, 0, ["canon127"], 2000, "lancha"),
+  lancha:n(D("fox-one.Datos._.LanchaDeAtaque", "Lancha de Ataque"), "navio", 0, [1,1], true, [12,0], 1, 0, 0, ["canon127"], 2000, "lancha"),
   fragata:n("Fragata", "navio", 0, [1,1], true, [13,1], 3, 1, 1, ["canon30","canon127"], 6000, "fragata"),
   destructor:n("Destructor", "navio", 0, [1,1], true, [15,2], 4, 2, 2, ["canon30","sam"], 9000, "destructor", { base: 2 }),
-  bunker:n("Búnker", "estructura", 0, null, false, [0,0], 4, 0, 0, [], 4000, "bunker"),
-  radar: n("Torre de Radar", "estructura", 0, null, false, [0,0], 2, 0, 0, [], 3000, "radar"),
-  instalacion:n("Instalación Militar", "estructura", 0, null, false, [0,0], 3, 0, 0, [], 3000, "instalacion"),
-  globo: n("Globo de Recompensa", "globo", 3, [0,0], false, [0,0], 1, 0, 0, [], 0, "globo"),
-  zona:  n("Marcador de Zona", "zona", 2, null, false, [0,0], 1, 0, 0, [], 0, "zona")       // Manual PvP, escenario Dominio Aéreo
+  bunker:n(D("fox-one.Datos._.Bunker", "Búnker"), "estructura", 0, null, false, [0,0], 4, 0, 0, [], 4000, "bunker"),
+  radar: n(D("fox-one.Datos._.TorreDeRadar", "Torre de Radar"), "estructura", 0, null, false, [0,0], 2, 0, 0, [], 3000, "radar"),
+  instalacion:n(D("fox-one.Datos._.InstalacionMilitar", "Instalación Militar"), "estructura", 0, null, false, [0,0], 3, 0, 0, [], 3000, "instalacion"),
+  globo: n(D("fox-one.Datos._.GloboDeRecompensa", "Globo de Recompensa"), "globo", 3, [0,0], false, [0,0], 1, 0, 0, [], 0, "globo"),
+  zona:  n(D("fox-one.Datos._.MarcadorDeZona", "Marcador de Zona"), "zona", 2, null, false, [0,0], 1, 0, 0, [], 0, "zona")       // Manual PvP, escenario Dominio Aéreo
 };
 
 /* Capítulo 4. m: marco del mapa impreso [x0,y0,x1,y1]; las posiciones se leyeron sobre el mapa y se convierten a fracción de mesa.
@@ -165,3 +166,5 @@ export const ESCENARIOS = {
   suministros: { nombre: "Captura de Suministros", turnos: 6, despliegue: "Un Globo en el centro y otro con Posicionamiento Aleatorio. Cazas: esquinas opuestas, radio VN 2. Cada Ronda se añaden 2 Globos (el primero al centro si está libre). Aparecen a Alt 4 y pierden 1 Alt al inicio de cada Fase de Movimiento.", victoria: "Diferencia de Globos destruidos: 0 → 15-15; 1 → 20-10; 3 → 25-5; 5 o más → 30-0." },
   dominio: { nombre: "Dominio Aéreo", turnos: 6, despliegue: "3 Marcadores de Zona grises, 1 rojo y 1 azul a Alt 2 según el mapa. Cazas: zona de VN 1 de fondo junto al borde propio.", victoria: "El Cañón (y solo el Cañón) convierte un Marcador ajeno al causar 1 o más Daños. Diferencia de Zonas: 0 → 15-15; 1 → 20-10; 2 → 25-5; 3 → 30-0." }
 };
+
+registraDatos({ ARMAS, ARMAS_ANJ, CAZAS, ACTIVOS, AREAS, MISIONES, ESCENARIOS });

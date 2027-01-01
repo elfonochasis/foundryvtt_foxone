@@ -1,3 +1,4 @@
+import { t as tr, registraDatos } from "./i18n.mjs";
 /* Reglas puras (sin Foundry): chequeos, penalizadores, daño y campaña. Las páginas citadas son del Reglamento. */
 export const ATR = { ve: "Velocidad", ma: "Maniobra", av: "Aviónica", ta: "Tasa de Ascenso", ra: "Radar" };
 export const SISTEMAS = [
@@ -75,7 +76,7 @@ export function chequeoGiro({ vn, color, ascenso = 0, peligroso = false, viento 
   const giro = color === "naranja" || color === "rojo", atr = new Set();
   if (giro) { atr.add("ma"); if (vn >= 2 && ascenso >= 0) atr.add("ve"); if (ascenso > 0) atr.add("ta"); }
   if (peligroso) atr.add("ma");
-  return { giro, atr: [...atr], pen: [...si(color === "naranja", "Giro naranja", 4), ...si(color === "rojo", "Giro rojo", 8), ...si(peligroso, `Terreno Peligroso a VN ${vn}`, vn * 2), ...si(viento && atr.has("ma"), "Viento Cruzado", viento)] };
+  return { giro, atr: [...atr], pen: [...si(color === "naranja", tr("fox-one.UI.GiroNaranja"), 4), ...si(color === "rojo", tr("fox-one.UI.GiroRojo"), 8), ...si(peligroso, tr("fox-one.UI.TerrenoPeligrosoAVnVn", { vn }), vn * 2), ...si(viento && atr.has("ma"), tr("fox-one.UI.VientoCruzado"), viento)] };
 }
 /** Tabla 1: consecuencias. En terreno peligroso, fallar Ma causa además Daño igual a la VN (p. 33). */
 export function falloGiro({ vn, fallos, giro, peligroso }) {
@@ -88,19 +89,19 @@ export function falloGiro({ vn, fallos, giro, peligroso }) {
 }
 /** Tabla 2. blanco/caza: { alt, radar, furtivo, peligroso } */
 export function modRadar({ blanco, caza, escena = {} }) {
-  return { pen: [...si(escena.extremo, "Clima Extremo", 3), ...si(blanco.alt === 1 && blanco.peligroso, "Coberturas", 5), ...si(blanco.alt === 1, "Enemigo a baja cota", 3),
-      ...si(blanco.radar === false, "Radar enemigo desactivado", 2), ...si(blanco.furtivo, "Caza Furtivo", 8), ...si(escena.radar, "Interferencia en Radar", escena.radar)],
-    bono: [...si(blanco.alt === 3, "Enemigo a gran altura", 2), ...si(caza.alt === 3, "Caza a gran altura", 2)] };
+  return { pen: [...si(escena.extremo, tr("fox-one.UI.ClimaExtremo"), 3), ...si(blanco.alt === 1 && blanco.peligroso, "Coberturas", 5), ...si(blanco.alt === 1, tr("fox-one.UI.EnemigoABajaCota"), 3),
+      ...si(blanco.radar === false, tr("fox-one.UI.RadarEnemigoDesactivado"), 2), ...si(blanco.furtivo, tr("fox-one.UI.CazaFurtivo"), 8), ...si(escena.radar, tr("fox-one.UI.InterferenciaEnRadar"), escena.radar)],
+    bono: [...si(blanco.alt === 3, tr("fox-one.UI.EnemigoAGranAltura"), 2), ...si(caza.alt === 3, tr("fox-one.UI.CazaAGranAltura"), 2)] };
 }
 export const canalGuiado = g => g === "IR" ? "ir" : g === "A" || g === "SA" ? "ra" : g === "V" ? "v" : null;
 /** Tabla 3 y Tabla 11. blanco: { vn, alt, cobertura, nubes, furtivo }; tirador: { turbulencias, tierra } */
 export function modDisparo({ g, blanco, tirador = {}, larga = false, escena = {} }) {
   const c = canalGuiado(g), T = (t, v, ir, ra, vi) => { const m = { ir, ra, v: vi }[c] ?? 0; return m ? [{ t: m > 1 ? `${t} (x${m})` : t, v: v * m }] : []; };
-  return [ ...(blanco.vn === 2 ? T("Blanco a VN 2", 2, 1, 0, 1) : []), ...(blanco.vn === 3 ? T("Blanco a VN 3", 4, 1, 0, 1) : []), ...(larga ? T("Larga Distancia", 2, 1, 0, 2) : []),
-    ...(blanco.alt === 1 ? T("Vuelo a baja cota", 3, 0, 1, 0) : []), ...(blanco.cobertura ? T("Cobertura", 2, 1, 1, 2) : []), ...(blanco.nubes ? T("Nubes", 2, 2, 1, 1) : []),
+  return [ ...(blanco.vn === 2 ? T(tr("fox-one.UI.BlancoAVn2"), 2, 1, 0, 1) : []), ...(blanco.vn === 3 ? T(tr("fox-one.UI.BlancoAVn3"), 4, 1, 0, 1) : []), ...(larga ? T(tr("fox-one.UI.LargaDistancia2"), 2, 1, 0, 2) : []),
+    ...(blanco.alt === 1 ? T(tr("fox-one.UI.VueloABajaCota"), 3, 0, 1, 0) : []), ...(blanco.cobertura ? T("Cobertura", 2, 1, 1, 2) : []), ...(blanco.nubes ? T("Nubes", 2, 2, 1, 1) : []),
     ...(tirador.turbulencias ? T("Turbulencias", 2, 1, 1, 1) : []), ...(blanco.furtivo ? T("Furtividad", 2, 1, 2, 0) : []),
-    ...(tirador.tierra && blanco.alt === 2 ? T("Ataque Terrestre, blanco a Alt 2", 2, 1, 0, 1) : []), ...(tirador.tierra && blanco.alt === 3 ? T("Ataque Terrestre, blanco a Alt 3", 4, 1, 0, 1) : []),
-    ...(escena.noche && c === "v" ? [{ t: "Operación Nocturna", v: escena.noche }] : []), ...si(escena.av, "Tormenta Solar", escena.av) ];
+    ...(tirador.tierra && blanco.alt === 2 ? T(tr("fox-one.UI.AtaqueTerrestreBlancoAAlt2"), 2, 1, 0, 1) : []), ...(tirador.tierra && blanco.alt === 3 ? T(tr("fox-one.UI.AtaqueTerrestreBlancoAAlt3"), 4, 1, 0, 1) : []),
+    ...(escena.noche && c === "v" ? [{ t: tr("fox-one.UI.OperacionNocturna"), v: escena.noche }] : []), ...si(escena.av, tr("fox-one.UI.TormentaSolar"), escena.av) ];
 }
 export const categoria = a => a.tipo === "canon" ? "canon" : a.tipo === "pod" ? "pod" : a.a === "P" ? "bomba" : a.a === "M" || a.a === "L" ? "bvr" : a.tipo === "aa" ? "aasm" : "agsm";
 /** Media de fn(total) al tirar n dados de 6 */
@@ -109,16 +110,16 @@ export const contramedida = g => g === "IR" ? "bengalas" : g === "A" || g === "S
 /** Restricciones de la Tabla 4 y p. 26-27. Devuelve el motivo que impide disparar, o "". */
 export function impedimento({ arma, tirador, blanco, d, dentro, fijado, alcance, misilRecta, conoLibre = false }) {
   const cat = categoria(arma), tierra = blanco.alt === 0;
-  if (cat === "aasm" || cat === "bvr") { if (tierra) return "Las armas Aire/Aire no pueden usarse contra blancos en tierra."; }
-  if ((cat === "agsm" || cat === "bomba") && !tierra) return "Las armas Aire/Tierra no pueden usarse contra blancos en el aire.";
+  if (cat === "aasm" || cat === "bvr") { if (tierra) return tr("fox-one.UI.LasArmasAireAireNoPueden"); }
+  if ((cat === "agsm" || cat === "bomba") && !tierra) return tr("fox-one.UI.LasArmasAireTierraNoPueden");
   if (!tirador.tierra) {
-    if (cat === "canon" && (tierra ? tirador.alt !== 1 : tirador.alt !== blanco.alt)) return tierra ? "El Cañón exige volar a Alt 1 para atacar a tierra." : "El Cañón exige la misma Altitud que el blanco.";
-    if (cat === "aasm" && Math.abs(tirador.alt - blanco.alt) > 1) return "La Altitud debe ser igual o diferir en 1.";
-    if (cat === "agsm" && ![1, 2].includes(tirador.alt)) return "Los misiles Aire/Tierra exigen volar a Alt 1 o 2.";
+    if (cat === "canon" && (tierra ? tirador.alt !== 1 : tirador.alt !== blanco.alt)) return tierra ? tr("fox-one.UI.ElCanonExigeVolarAAlt") : tr("fox-one.UI.ElCanonExigeLaMismaAltitud");
+    if (cat === "aasm" && Math.abs(tirador.alt - blanco.alt) > 1) return tr("fox-one.UI.LaAltitudDebeSerIgualO");
+    if (cat === "agsm" && ![1, 2].includes(tirador.alt)) return tr("fox-one.UI.LosMisilesAireTierraExigenVolar");
   }
-  if (!dentro && !conoLibre) return "El blanco está fuera del Cono de Ataque.";
-  if (cat === "bvr") { if (!fijado) return "El blanco no está fijado en el Radar."; if (d < misilRecta) return "Demasiado cerca: debe estar más allá de la PR recta de Misil."; return ""; }
-  return d > alcance ? "El blanco está fuera de Alcance." : "";
+  if (!dentro && !conoLibre) return tr("fox-one.UI.ElBlancoEstaFueraDelCono");
+  if (cat === "bvr") { if (!fijado) return tr("fox-one.UI.ElBlancoNoEstaFijadoEn"); if (d < misilRecta) return tr("fox-one.UI.DemasiadoCercaDebeEstarMasAlla"); return ""; }
+  return d > alcance ? tr("fox-one.UI.ElBlancoEstaFueraDeAlcance") : "";
 }
 /** Tabla 5. dados ya modificados */
 export const danoCaza = v => v <= 1 ? "nada" : v <= 4 ? "estructural" : "catastrofico";
@@ -173,23 +174,25 @@ export const MEJORAS = {
 export const RECOMPENSA_DERRIBO = { C: 4000, B: 5000, A: 6000, S: 8000 };
 export const RECOMPENSA_LIBRE = { C: 20000, B: 35000, A: 70000, S: 90000 };
 export function supervivencia(n) {
-  if (n <= 10) return { id: "armado", nombre: "Armado y preparado", texto: "Sin consecuencias.", pen: 0 };
-  if (n <= 12) return { id: "confianza", nombre: "Falta de confianza", texto: "Penalizador de 1 a todas sus tiradas en la siguiente Misión.", pen: 1 };
-  if (n <= 14) return { id: "herido", nombre: "Herido", texto: "Penalizador de 2 a todas sus tiradas en la siguiente Misión.", pen: 2 };
-  if (n <= 16) return { id: "vision", nombre: "Visión dañada", texto: "Penalizador de 3 a todas sus tiradas en la siguiente Misión.", pen: 3 };
-  if (n <= 18) return { id: "amnesia", nombre: "Amnesia", texto: "Pierde una Insignia al azar.", pen: 0 };
-  return { id: "caido", nombre: "Caído en combate", texto: "El piloto ha muerto. Crea otro desde el inicio.", pen: 0 };
+  if (n <= 10) return { id: "armado", nombre: tr("fox-one.UI.ArmadoYPreparado"), texto: tr("fox-one.UI.SinConsecuencias2"), pen: 0 };
+  if (n <= 12) return { id: "confianza", nombre: tr("fox-one.UI.FaltaDeConfianza"), texto: tr("fox-one.UI.PenalizadorDe1ATodasSus"), pen: 1 };
+  if (n <= 14) return { id: "herido", nombre: tr("fox-one.UI.Herido"), texto: tr("fox-one.UI.PenalizadorDe2ATodasSus"), pen: 2 };
+  if (n <= 16) return { id: "vision", nombre: tr("fox-one.UI.VisionDanada"), texto: tr("fox-one.UI.PenalizadorDe3ATodasSus"), pen: 3 };
+  if (n <= 18) return { id: "amnesia", nombre: tr("fox-one.UI.Amnesia"), texto: tr("fox-one.UI.PierdeUnaInsigniaAlAzar"), pen: 0 };
+  return { id: "caido", nombre: tr("fox-one.UI.CaidoEnCombate"), texto: tr("fox-one.UI.ElPilotoHaMuertoCreaOtro"), pen: 0 };
 }
 export const NUBES = [null, { t: "Tranquilo", n: 0, u: 0 }, { t: "Tranquilo", n: 0, u: 0 }, { t: "Nubes Ligeras", n: 2, u: 0 }, { t: "Nublado", n: 3, u: 0 }, { t: "Mixto", n: 2, u: 2 }, { t: "Turbulento", n: 0, u: 2 }];
 export const alturaZona = n => n > 3 ? 7 - n : n;                    // p. 68: con 4, 5 o 6 se da la vuelta al dado
-export const ENTORNO = n => n <= 3 ? { t: "Tranquilo" } : n === 4 ? { t: "Viento Cruzado", viento: 2 } : n === 5 ? { t: "Interferencia Magnética", radar: 2 } : { t: "Tormenta Solar", av: 2 };
+export const ENTORNO = n => n <= 3 ? { t: "Tranquilo" } : n === 4 ? { t: tr("fox-one.UI.VientoCruzado"), viento: 2 } : n === 5 ? { t: tr("fox-one.UI.InterferenciaMagnetica"), radar: 2 } : { t: tr("fox-one.UI.TormentaSolar"), av: 2 };
 /* Modalidades PvP */
 export const MODALIDADES = { estandar: { nombre: "Estándar", clases: ["C","B","A","S"], vc: 1550 }, clasico: { nombre: "Clásico", clases: ["C","C","B","B"], vc: 1180 }, avanzado: { nombre: "Avanzado", clases: ["A","A","S","S"], vc: 1920 } };
 export function validarPvP(cazas, mod) {
   const M = MODALIDADES[mod], cl = cazas.map(c => letra(c.clase)).sort().join(), total = cazas.reduce((s, c) => s + (c.vc || 0), 0), e = [];
-  if (cazas.length !== 4) e.push("El Escuadrón debe tener 4 cazas.");
-  if (cazas.some(c => !c.vc)) e.push("Hay cazas sin Valor de Combate: no están permitidos en PvP.");
-  if (cl !== [...M.clases].sort().join()) e.push(`Clases exigidas: ${M.clases.join(" / ")}.`);
-  if (total > M.vc) e.push(`Valor de Combate ${total}; el máximo es ${M.vc}.`);
+  if (cazas.length !== 4) e.push(tr("fox-one.UI.ElEscuadronDebeTener4Cazas"));
+  if (cazas.some(c => !c.vc)) e.push(tr("fox-one.UI.HayCazasSinValorDeCombate"));
+  if (cl !== [...M.clases].sort().join()) e.push(tr("fox-one.UI.ClasesExigidasP", { p: M.clases.join(" / ") }));
+  if (total > M.vc) e.push(tr("fox-one.UI.ValorDeCombateTotalElMaximo", { total, vc: M.vc }));
   return { total, errores: e };
 }
+
+registraDatos({ ATR, SISTEMAS, CAPACIDADES, TALENTOS, INSIGNIAS, RASGOS, OBJETIVOS, ESPECIALES, INSTALACIONES, MEJORAS, NUBES, MODALIDADES });

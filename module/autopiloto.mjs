@@ -3,6 +3,7 @@ import * as R from "./reglas.mjs";
 import * as N from "./nucleo.mjs";
 import * as A from "./anj.mjs";
 import * as M from "./mision.mjs";
+import { t as tr, registraDatos } from "./i18n.mjs";
 export const MODOS = { no: "A mano", movimiento: "Solo movimiento", completo: "Movimiento y cabina" };
 const T = d => d.actor.system, cazas = e => e.tokens.filter(d => d.actor?.type === "caza");
 
@@ -43,7 +44,9 @@ async function ciclo() {
       const d = turno(e)?.d; if (!d) break;                                    // la mesa puede haber cambiado durante la pausa
       await A.activarTurno(d);
     }
-  } catch (err) { console.error(err); ui.notifications.error(`El piloto automático se ha detenido: ${err.message}. Activa esa ficha a mano.`); } finally { corriendo = false; }
+  } catch (err) { console.error(err); ui.notifications.error(tr("fox-one.UI.ElPilotoAutomaticoSeHaDetenido", { message: err.message })); } finally { corriendo = false; }
 }
 /** Se llama tras cada cambio en la mesa; espera a que se calme antes de mirar de quién es el turno */
 export const revisar = foundry.utils.debounce(ciclo, 400);
+
+registraDatos({ MODOS });
