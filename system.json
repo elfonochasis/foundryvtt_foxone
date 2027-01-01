@@ -30,5 +30,7 @@
   "socket": false,
   "url": "https://github.com/elfonochasis/foundryvtt_foxone",
   "manifest": "https://github.com/elfonochasis/foundryvtt_foxone/releases/latest/download/system.json",
-  "download": "https://github.com/elfonochasis/foundryvtt_foxone/releases/latest/download/fox-one.zip"
+  "download": "https://github.com/elfonochasis/foundryvtt_foxone/releases/latest/download/fox-one.zip",
+  "bugs": "https://github.com/elfonochasis/foundryvtt_foxone/issues",
+  "readme": "https://github.com/elfonochasis/foundryvtt_foxone#readme"
 }
