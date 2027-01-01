@@ -12,6 +12,7 @@ import { abrirBarra, Cabina } from "./cabina.mjs";
 import { fichaSrc } from "./mision.mjs";
 import { MULTIROL, MULTIROL_LAB, MULTIROL_AVANZADO, ARMAS } from "./contenido.mjs";
 import { t as tr } from "./i18n.mjs";
+import { delFormulario } from "./guardado.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api, { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const tpl = n => `systems/${N.ID}/templates/${n}.hbs`, pips = r => Array.from({ length: Math.max(r.max, r.value) }, (_, i) => ({ n: i + 1, lleno: i < r.value }));
 const orden = x => x.atr ? Object.keys(R.ATR).indexOf(x.atr.k) : 9;                       // como en la Hoja de Caza impresa: Contramedidas, al final
@@ -19,6 +20,8 @@ const objetivo = () => game.user.targets.first()?.document ?? null;
 const enriquecer = (h, d) => foundry.applications.ux.TextEditor.implementation.enrichHTML(h ?? "", { relativeTo: d, secrets: d.isOwner });
 
 class HojaActor extends N.ConScroll(HandlebarsApplicationMixin(ActorSheetV2)) {
+  /** Lo que el esquema rechazaría se ajusta o se queda como estaba: un solo valor malo no puede dejar la hoja sin guardar. */
+  _processFormData(ev, form, fd) { return delFormulario(this, super._processFormData(ev, form, fd)); }
   static DEFAULT_OPTIONS = { classes: ["fox-one", "fox-hoja"], window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false }, position: { width: 880, height: 820 },
     actions: { verImagen: function () { new foundry.applications.apps.ImagePopout({ src: this.actor.img, window: { title: this.actor.name } }).render({ force: true }); }, bando: function (e, t) { return this.actor.update({ "system.bando": t.dataset.bando }); },
       abrir: (e, t) => C.doc(t.dataset.uuid)?.sheet.render({ force: true }), item: function (e, t) { this.actor.items.get(t.closest("[data-item]").dataset.item)?.sheet.render({ force: true }); }, borrarItem: function (e, t) { this.actor.items.get(t.closest("[data-item]").dataset.item)?.delete(); } } };
@@ -114,6 +117,8 @@ export class HojaEscuadron extends HojaActor {
   async _onDropActor(ev, a) { if (!this.isEditable) return; if (a.type === "caza") return C.incorporar(this.actor, a); if (a.type === "piloto") return C.alistar(this.actor, a); return N.aviso(tr("fox-one.UI.SoloSePuedenAnadirCazasY")); }
 }
 export class HojaArma extends N.ConScroll(HandlebarsApplicationMixin(ItemSheetV2)) {
+  /** Lo que el esquema rechazaría se ajusta o se queda como estaba: un solo valor malo no puede dejar la hoja sin guardar. */
+  _processFormData(ev, form, fd) { return delFormulario(this, super._processFormData(ev, form, fd)); }
   static DEFAULT_OPTIONS = { classes: ["fox-one", "fox-hoja", "hoja-arma"], window: { resizable: true }, form: { submitOnChange: true, closeOnSubmit: false }, position: { width: 520, height: 540 } };
   static PARTS = { hoja: { template: tpl("arma") } };
   async _prepareContext(o) { const c = await super._prepareContext(o), i = this.item; return { ...c, item: i, s: i.system, editable: this.isEditable, desc: await enriquecer(i.system.descripcion, i), tipos: { aa: tr("fox-one.UI.AireAire"), at: tr("fox-one.UI.AireTierra"), canon: tr("fox-one.UI.Canon"), pod: tr("fox-one.UI.GuerraElectronica") }, guiados: { IR: tr("fox-one.UI.InfrarrojoIr"), A: tr("fox-one.UI.RadarActivoA"), SA: tr("fox-one.UI.RadarSemiactivoSa"), V: tr("fox-one.UI.VisualV"), L: tr("fox-one.UI.LaserL"), "-": tr("fox-one.UI.Ninguno") }, alcances: { VN3: tr("fox-one.UI.PrRectaDeVn3"), C: tr("fox-one.UI.CortoC"), M: tr("fox-one.UI.MedioM"), L: tr("fox-one.UI.LargoL"), P: tr("fox-one.UI.ProximidadP"), "-": tr("fox-one.UI.Ninguno") }, reglas: { canon: tr("fox-one.UI.MismaAltitudQueElBlancoAlt"), aasm: tr("fox-one.UI.AltitudIgualODiferenciadaEn1"), agsm: tr("fox-one.UI.ExigeVolarAAlt1O"), bvr: tr("fox-one.UI.BlancoFijadoDentroDelConoY"), bomba: tr("fox-one.UI.SeSueltaAlSobrevolarElBlanco"), pod: { ews: tr("fox-one.UI.PenalizadorDe2ALosEnemigos"), ewd: tr("fox-one.UI.ChequeoDeRadarPenalizadorDe4"), ewsd: tr("fox-one.UI.N3AlPenalizadorDeLosMisiles") }[i.system.pod] }[i.system.categoria] }; }
